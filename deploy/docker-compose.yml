@@ -1,0 +1,29 @@
+# CHAINSTOX on one Oracle Cloud Always Free server (public launch, 2026-11-27).
+# Caddy serves HTTPS on 80/443 and gets the certificate itself; the app port is reachable only from the server.
+services:
+  app:
+    image: chainstox:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+    volumes:
+      - ./state/cache:/app/.cache
+      - ./state/data:/app/data
+    ports:
+      - "127.0.0.1:3000:3000"   # for the daily cron only; never public
+    mem_limit: 12g
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [app]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      CHAINSTOX_DOMAIN: ${CHAINSTOX_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./state/caddy-data:/data
+      - ./state/caddy-config:/config

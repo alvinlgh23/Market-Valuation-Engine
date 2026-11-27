@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { guardBuild, LimitError } from "../../../../lib/access";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -8,11 +9,21 @@ export async function GET(request: NextRequest, context: { params: Promise<unkno
   const raw = (await context.params) as { ticker?: unknown };
   const ticker = String(raw?.ticker ?? "").trim().toUpperCase();
   if (!/^[A-Z0-9.^=-]{1,12}$/.test(ticker) || ticker.startsWith("-")) return NextResponse.json({ error: "Invalid ticker." }, { status: 400 });
+  try { return await guardBuild(request, () => printReport(request, ticker)); }
+  catch (error) {
+    if (error instanceof LimitError) return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
+    throw error;
+  }
+}
+
+async function printReport(request: NextRequest, ticker: string) {
+  // Inside the container the page is printed from the app itself, not through the public address.
+  const origin = process.env.CHAINSTOX_INTERNAL_ORIGIN?.trim() || request.nextUrl.origin;
   const { chromium } = await import("playwright");
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage();
-    const response = await page.goto(`${request.nextUrl.origin}/report/${encodeURIComponent(ticker)}`, { waitUntil: "load", timeout: 120_000 });
+    const response = await page.goto(`${origin}/report/${encodeURIComponent(ticker)}`, { waitUntil: "load", timeout: 120_000 });
     if (!response || !response.ok()) return NextResponse.json({ error: `No research note for ${ticker}.` }, { status: response?.status() === 404 ? 404 : 502 });
     // The page streams in behind the app's loading placeholder: wait for the note itself and its fonts before printing.
     await page.waitForSelector(".rn-doc", { state: "visible", timeout: 120_000 });
