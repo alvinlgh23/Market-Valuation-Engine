@@ -42,11 +42,12 @@ deploy/local/run.sh --seed
 | 临时下线 | `docker compose -f ~/chainstox-local/docker-compose.yml stop app`（cloudflared 会回 502） |
 
 - 改代码不会影响线上：线上用的是镜像和 `~/chainstox-local/state` 里的数据拷贝，重跑 `run.sh` 才更新。
+- `state/` 里只有网站会写的东西：`cache`（缓存）、`data/history`（信号历史）、`settings/watchlist.json`（自选股）。`data/` 里的参考文件跟着镜像走，改了代码重跑 `run.sh` 就生效。
 - 备份：`~/chainstox-local/state` 在 Time Machine 范围内即可。
 - 建议在 Cloudflare 给这个子域名开 WAF 速率限制作为第二道保护（应用自己已有访客限流）。
 
 ## 五、以后迁移到服务器
 
 1. 在服务器上按 `deploy/LAUNCH.md` 部署；
-2. 把 `~/chainstox-local/state/cache`、`state/data` 拷到服务器 `~/chainstox/state/`；
+2. 把整个 `~/chainstox-local/state/`（`cache`、`data/history`、`settings`）拷到服务器 `~/chainstox/state/`；
 3. 最简单：服务器上跑这份 compose，再用同一个 tunnel token 装 cloudflared（`cloudflared service install <token>`），然后停掉 Mac 上的 cloudflared 和容器。域名不变，DNS 不用改。

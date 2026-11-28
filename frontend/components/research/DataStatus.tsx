@@ -60,7 +60,12 @@ export function PageDataStatus({ system, meta }: { system: ResearchSystem; meta?
   const refresh = () => {
     setRefreshing(true);
     fetch("/api/research?scope=full&refresh=1", { cache: "no-store" })
-      .then(async response => { const result = await response.json(); setError(result.meta?.error ?? null); router.refresh(); })
+      .then(async response => {
+        const result = await response.json();
+        // A visitor is told the refresh is owner-only (403 LIMITED) instead of the message silently clearing.
+        if (!response.ok && result.status === "LIMITED") { setError(result.error ?? "Refresh unavailable."); return; }
+        setError(result.meta?.error ?? null); router.refresh();
+      })
       .catch(failure => setError(`Refresh unavailable; retaining displayed historical snapshot: ${failure instanceof Error ? failure.message : String(failure)}`))
       .finally(() => setRefreshing(false));
   };

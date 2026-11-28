@@ -23,12 +23,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certifi
 WORKDIR /app
 COPY requirements-runtime.txt ./
 RUN pip install -r requirements-runtime.txt
-COPY . .
-COPY --from=web /app/frontend/.next ./frontend/.next
+# Packages and Chromium come before the source, so a code change reuses these layers instead of downloading again.
 COPY --from=web /app/frontend/node_modules ./frontend/node_modules
 RUN cd frontend && npx playwright install --with-deps chromium && rm -rf /var/lib/apt/lists/* \
- && useradd --create-home --uid 1001 chainstox && mkdir -p /app/.cache /app/data/history \
- && chown -R chainstox:chainstox /app /ms-playwright
+ && useradd --create-home --uid 1001 chainstox && chown -R chainstox:chainstox /ms-playwright
+COPY --chown=chainstox:chainstox . .
+COPY --from=web --chown=chainstox:chainstox /app/frontend/.next ./frontend/.next
+RUN mkdir -p /app/.cache /app/data/history /app/state \
+ && chown chainstox:chainstox /app /app/frontend /app/.cache /app/data /app/data/history /app/state
 USER chainstox
 WORKDIR /app/frontend
 EXPOSE 3000

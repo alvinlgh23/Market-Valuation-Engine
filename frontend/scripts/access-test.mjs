@@ -40,4 +40,23 @@ await assert.rejects(a.guardBuild(owner, async () => "third"), (e) => e.code ===
 release("first");
 assert.equal(await first, "first");
 assert.equal(await second, "second");
-console.log("Access: owner key, cookie, visitor and daily caps, busy queue passed.");
+// Midnight UTC resets the site's daily count only; a visitor's hourly window keeps rolling.
+a.resetLimits();
+const late = Date.parse("2026-11-27T23:58:00Z");
+for (let i = 0; i < 3; i += 1) a.countBuild("4.4.4.4", late + i);
+assert.throws(() => a.countBuild("4.4.4.4", late + 4 * 60_000), (e) => e.code === "VISITOR_LIMIT");
+
+// A visitor turned away as BUSY is not charged for it.
+a.resetLimits();
+let hold;
+const visitor = req({ "cf-connecting-ip": "5.5.5.5" });
+const running = a.guardBuild(owner, () => new Promise((r) => { hold = r; }));
+const queued = a.guardBuild(owner, async () => "queued");
+await assert.rejects(a.guardBuild(visitor, async () => "x"), (e) => e.code === "BUSY");
+hold("done"); await running; await queued;
+for (let i = 0; i < 3; i += 1) await a.guardBuild(visitor, async () => i);   // all 3 of the hour still available
+await assert.rejects(a.guardBuild(visitor, async () => "4th"), (e) => e.code === "VISITOR_LIMIT");
+
+// Saved work is never counted: guardWork(saved=true) runs past the visitor cap.
+assert.equal(await a.guardWork(visitor, true, async () => "saved"), "saved");
+console.log("Access: owner key, cookie, visitor and daily caps, busy queue, busy refund, midnight window, saved work passed.");

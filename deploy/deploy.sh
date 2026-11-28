@@ -30,10 +30,11 @@ ssh "$TARGET" 'cd ~/chainstox/src && docker build -t chainstox:latest .'
 
 if [ "$SEED" = "--seed" ]; then
   echo "Seeding saved data from this Mac (first launch)…"
-  ssh "$TARGET" 'sudo chown -R $USER ~/chainstox/state/cache ~/chainstox/state/data'
+  ssh "$TARGET" 'mkdir -p ~/chainstox/state/data/history ~/chainstox/state/settings && sudo chown -R $USER ~/chainstox/state/cache ~/chainstox/state/data ~/chainstox/state/settings'
   rsync -az --stats --exclude backups/ .cache/ "$TARGET:~/chainstox/state/cache/" | grep -E "Total transferred file size" || true
-  rsync -az --stats --exclude '*.tmp' data/ "$TARGET:~/chainstox/state/data/" | grep -E "Total transferred file size" || true
-  ssh "$TARGET" 'sudo chown -R 1001:1001 ~/chainstox/state/cache ~/chainstox/state/data'
+  rsync -az --stats --exclude '*.tmp' data/history/ "$TARGET:~/chainstox/state/data/history/" | grep -E "Total transferred file size" || true
+  rsync -az data/watchlist.json "$TARGET:~/chainstox/state/settings/watchlist.json"
+  ssh "$TARGET" 'sudo chown -R 1001:1001 ~/chainstox/state/cache ~/chainstox/state/data ~/chainstox/state/settings'
 fi
 
 echo "3/4 Starting…"

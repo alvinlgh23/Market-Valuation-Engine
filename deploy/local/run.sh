@@ -9,7 +9,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 APP="${CHAINSTOX_LOCAL_DIR:-$HOME/chainstox-local}"
 cd "$ROOT"
 
-mkdir -p "$APP/state/cache" "$APP/state/data"
+mkdir -p "$APP/state/cache" "$APP/state/data/history" "$APP/state/settings"
 cp deploy/local/docker-compose.yml "$APP/docker-compose.yml"
 
 if [ ! -f "$APP/.env" ]; then
@@ -32,7 +32,12 @@ pgrep -q cloudflared || echo "Note: cloudflared is not running on this Mac, so t
 if [ "${1:-}" = "--seed" ]; then
   echo "Copying saved data into $APP/state…"
   rsync -a --exclude backups/ .cache/ "$APP/state/cache/"
-  rsync -a --exclude '*.tmp' data/ "$APP/state/data/"
+  rsync -a --exclude '*.tmp' data/history/ "$APP/state/data/history/"
+  cp data/watchlist.json "$APP/state/settings/watchlist.json"
+fi
+# Earlier layout (whole data/ mounted): move the owner's watchlist into its own folder once.
+if [ ! -f "$APP/state/settings/watchlist.json" ] && [ -f "$APP/state/data/watchlist.json" ]; then
+  cp "$APP/state/data/watchlist.json" "$APP/state/settings/watchlist.json"
 fi
 
 echo "Building the image (about 10 minutes the first time, faster after)…"

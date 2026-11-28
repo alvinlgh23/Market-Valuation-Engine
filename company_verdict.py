@@ -36,6 +36,7 @@ import datetime as dt
 import io
 import json
 import math
+import os
 import re
 import sys
 from pathlib import Path
@@ -44,7 +45,8 @@ from typing import Any
 from signal_history import SignalStore, observation
 
 ROOT = Path(__file__).resolve().parent
-WATCHLIST_PATH = ROOT / "data" / "watchlist.json"
+# CHAINSTOX_WATCHLIST: the owner's list in its own mounted folder on a server (frontend/lib/stored.ts reads the same).
+WATCHLIST_PATH = Path(os.environ.get("CHAINSTOX_WATCHLIST", "").strip() or ROOT / "data" / "watchlist.json")
 ATTRIBUTION_CACHE = ROOT / ".cache" / "attribution"   # one file per company, refreshed daily (checklist 10.3)
 VERDICT_CACHE = ROOT / ".cache" / "verdicts"          # latest full judgment card per company for instant UI preview
 FAMILIES = ("price", "fundamentals", "macro_data", "valuation")

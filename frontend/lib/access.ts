@@ -26,7 +26,7 @@ export function keyMatches(candidate: string | null | undefined) {
   return Boolean(KEY && candidate && same(digest(candidate), digest(KEY)));
 }
 
-type HeaderSource = { headers: Headers; cookies?: { get(name: string): { value: string } | undefined } };
+export type HeaderSource = { headers: Headers; cookies?: { get(name: string): { value: string } | undefined } };
 
 /** The request comes from the owner: open mode, the header key, or the sign-in cookie. */
 export function isOwner(request: HeaderSource) {
@@ -87,20 +87,42 @@ const readGate = new Gate(LIMITS.readConcurrent, LIMITS.queueMax * 2);
 const perIp = new Map<string, number[]>();
 let day = "", dayCount = 0;
 
-/** Count one build for a visitor; throws when a cap is reached. Owners are not counted. */
+const HOUR = 3_600_000;
+
+/** Count one build for a visitor; throws when a cap is reached. Owners are not counted. Returns an undo for a build
+ *  that never ran. The hourly window is per visitor and rolls on its own; only the site's daily count resets at 00:00 UTC. */
 export function countBuild(ip: string, now = Date.now()) {
   const today = new Date(now).toISOString().slice(0, 10);
-  if (today !== day) { day = today; dayCount = 0; perIp.clear(); }
-  const recent = (perIp.get(ip) ?? []).filter((t) => now - t < 3_600_000);
+  if (today !== day) {
+    day = today; dayCount = 0;
+    perIp.forEach((times, key) => { const kept = times.filter((t) => now - t < HOUR); if (kept.length) perIp.set(key, kept); else perIp.delete(key); });
+  }
+  const recent = (perIp.get(ip) ?? []).filter((t) => now - t < HOUR);
   if (recent.length >= LIMITS.buildPerIpHour) throw new LimitError("VISITOR_LIMIT", `You've opened ${LIMITS.buildPerIpHour} new analyses in the last hour. Saved pages still open; please try a new one later.`);
   if (dayCount >= LIMITS.buildPerDay) throw new LimitError("DAILY_LIMIT", "Today's limit for new analyses on this site has been reached. Saved pages still open.");
   recent.push(now); perIp.set(ip, recent); dayCount += 1;
+  const counted = day;
+  return () => {
+    const times = perIp.get(ip); const at = times?.lastIndexOf(now) ?? -1;
+    if (times && at >= 0) times.splice(at, 1);
+    if (counted === day && dayCount > 0) dayCount -= 1;
+  };
 }
 
-/** Run a visitor-started build: counted (unless owner) and limited to a few at a time. */
-export function guardBuild<T>(request: HeaderSource, job: () => Promise<T>): Promise<T> {
-  if (!isOwner(request)) countBuild(clientIp(request.headers));
-  return buildGate.run(job);
+/** Run a visitor-started build of something not saved yet: counted (unless owner) and limited to a few at a time.
+ *  A build turned away because the server is busy is not counted. */
+export async function guardBuild<T>(request: HeaderSource, job: () => Promise<T>): Promise<T> {
+  const undo = isOwner(request) ? null : countBuild(clientIp(request.headers));
+  try { return await buildGate.run(job); }
+  catch (error) { if (error instanceof LimitError && error.code === "BUSY") undo?.(); throw error; }
+}
+
+/** Heavy work on saved research (live judgment card, PDF print): not counted, but shares the build slots. */
+export function guardHeavy<T>(job: () => Promise<T>): Promise<T> { return buildGate.run(job); }
+
+/** Saved work: counted only when `saved` is false. Lets one route serve saved and new companies with the same code. */
+export function guardWork<T>(request: HeaderSource, saved: boolean, job: () => Promise<T>): Promise<T> {
+  return saved ? guardHeavy(job) : guardBuild(request, job);
 }
 
 /** Run a Python read of saved data: not counted, limited to a few at a time. */

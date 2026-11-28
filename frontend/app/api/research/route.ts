@@ -1,17 +1,21 @@
 import { runPythonJson, runtimeError, PythonRuntimeError } from "../../../lib/python-runtime";
-import { guardBuild, guardRead, LimitError, requireOwner } from "../../../lib/access";
+import { guardBuild, guardRead, guardWork, isOwner, LimitError, requireOwner } from "../../../lib/access";
 import { NextRequest, NextResponse } from "next/server";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { analyzeValuation, type ValuationOverrides } from "../../../lib/valuation-service";
+import { guardedValuation, type ValuationOverrides } from "../../../lib/valuation-service";
+import { hasSavedResearch, validTicker, watchlistFile } from "../../../lib/stored";
 import { loadResearchSystem } from "../../../lib/research-server";
 import { loadToday } from "../../../lib/today-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const COMPANY_QUERY = /^[A-Za-z0-9 .^=-]{1,100}$/;
+const validCompanyQuery = (query: string) => COMPANY_QUERY.test(query) && !query.startsWith("-");
+
 async function runCompany(command: "resolve" | "analyze" | "open" | "index", ticker?: string, refresh = false) {
-  if (ticker && (!/^[A-Za-z0-9 .^=-]{1,100}$/.test(ticker) || ticker.startsWith("-"))) throw new PythonRuntimeError("INVALID_INPUT", "Invalid company query.");
+  if (ticker && !validCompanyQuery(ticker)) throw new PythonRuntimeError("INVALID_INPUT", "Invalid company query.");
   const args = ["-B", "company_research.py", command, ...(ticker ? [ticker] : []), ...(refresh ? ["--refresh"] : [])];
   const result = await runPythonJson<Record<string, unknown>>(args, 120_000);
   if (!result || typeof result !== "object" || Array.isArray(result) || (command === "resolve" && !result.resolution) || (command === "index" && !Array.isArray(result.recent_research)) || (["open", "analyze"].includes(command) && typeof result.status !== "string")) throw new PythonRuntimeError("INVALID_JSON", "Malformed company research payload.");
@@ -181,13 +185,14 @@ async function handleGet(request: NextRequest) {
     try {
       return NextResponse.json({ status: "OK", ...(await guardRead(() => runMarketStory()) as Record<string, unknown>) });
     } catch (error) {
+      const limited = limitResponse(error); if (limited) return limited;
       return NextResponse.json({ status: "FAILED", runtime_error: runtimeError(error), error: runtimeError(error).message }, { status: 502 });
     }
   }
   if (action === "daily-refresh") {
     // P20 item 6: `start=1` starts today's background refresh if it has not run; otherwise this only reports progress.
-    const start = request.nextUrl.searchParams.get("start") === "1";
-    if (start) requireOwner(request, "start the daily refresh");
+    // Only the owner (or the cron, with the key) starts it; a visitor's page asks with start=1 too and gets the status.
+    const start = request.nextUrl.searchParams.get("start") === "1" && isOwner(request);
     try {
       return NextResponse.json({ status: "OK", refresh: await runPythonJson<Record<string, unknown>>(["-B", "daily_refresh.py", start ? "--start" : "--status"], 30_000) });
     } catch (error) {
@@ -206,9 +211,12 @@ async function handleGet(request: NextRequest) {
       if (action === "watchlist-drivers") return NextResponse.json({ status: "OK", rows: await guardRead(() => runPythonJson<unknown[]>(["-B", "company_verdict.py", "--drivers"], 240_000)) });
       if (action === "watchlist-summary") return NextResponse.json({ status: "OK", rows: await guardRead(() => runPythonJson<unknown[]>(["-B", "company_verdict.py", "--summary"], 60_000)) });
       const ticker = request.nextUrl.searchParams.get("ticker")?.trim() ?? "";
+      if (!validTicker(ticker)) return NextResponse.json({ status: "FAILED", runtime_error: { code: "INVALID_INPUT", message: "Invalid ticker." }, error: "Invalid ticker." }, { status: 400 });
       const fresh = verdictCache.get(ticker.toUpperCase());
       if (fresh && Date.now() - fresh.at < VERDICT_CACHE_MS) return NextResponse.json({ status: "OK", card: fresh.value });
-      return NextResponse.json({ status: "OK", card: await guardBuild(request, () => runVerdict(ticker)) });
+      // A saved company's live card is free to reopen; only a company the site has never built is counted.
+      const saved = await hasSavedResearch(ticker);
+      return NextResponse.json({ status: "OK", card: await guardWork(request, saved, () => runVerdict(ticker)) });
     } catch (error) {
       const limited = limitResponse(error); if (limited) return limited;
       return NextResponse.json({ status: "FAILED", runtime_error: runtimeError(error), error: runtimeError(error).message }, { status: 502 });
@@ -219,7 +227,7 @@ async function handleGet(request: NextRequest) {
     if (!ticker) return NextResponse.json({ status: "PROVIDER_ERROR", report: null, meta: { data_state: "UNAVAILABLE", source: "VALIDATION", error: "Ticker is required." } }, { status: 400 });
     const refresh = request.nextUrl.searchParams.get("refresh") === "1";
     if (refresh) requireOwner(request, "force a fresh valuation");
-    const result = await guardBuild(request, () => analyzeValuation(ticker, { refresh }));
+    const result = await guardedValuation(request, ticker, { refresh });
     return NextResponse.json(result, { status: result.status === "PROVIDER_ERROR" ? 502 : 200 });
   }
   if (action?.startsWith("company-")) {
@@ -252,7 +260,7 @@ async function setWatchlist(tickers: unknown) {
   const invalid = clean.filter((item) => !TICKER.test(item));
   if (invalid.length) return { status: 400, body: { status: "FAILED", errors: [`Not a ticker: ${invalid.join(", ")}`] } };
   if (clean.length > MAX_WATCHLIST) return { status: 400, body: { status: "FAILED", errors: [`At most ${MAX_WATCHLIST} companies.`] } };
-  const file = path.resolve(process.cwd(), "..", "data", "watchlist.json");
+  const file = watchlistFile();
   let existing: Record<string, unknown> = {};
   try { existing = JSON.parse(await readFile(file, "utf8")) as Record<string, unknown>; } catch { existing = {}; }
   const temporary = `${file}.tmp`;
@@ -286,12 +294,13 @@ async function handlePost(request: NextRequest) {
   }
   if (body.action === "valuation-analyze") {
     if (body.refresh) requireOwner(request, "force a fresh valuation");
-    const result = await guardBuild(request, () => analyzeValuation(body.ticker!, { refresh: Boolean(body.refresh), overrides: body.overrides }));
+    const result = await guardedValuation(request, body.ticker, { refresh: Boolean(body.refresh), overrides: body.overrides });
     return NextResponse.json(result, { status: result.status === "PROVIDER_ERROR" ? 502 : 200 });
   }
   try {
     if (body.refresh) requireOwner(request, "force a company rebuild");
     const ticker = body.ticker.trim();
+    if (!validCompanyQuery(ticker)) return NextResponse.json({ status: "FAILED", ticker: ticker.toUpperCase(), profile: null, runtime_error: { code: "INVALID_INPUT", message: "Invalid company query." }, errors: ["Invalid company query."] }, { status: 400 });
     // A company with a stored profile only reads it back; a new one is a counted build.
     const stored = /^[A-Za-z0-9.^=-]{1,12}$/.test(ticker) && await readFile(path.resolve(process.cwd(), "..", ".cache", "company_economics", `${ticker.toUpperCase()}.json`)).then(() => true, () => false);
     const job = () => runCompany("analyze", ticker, Boolean(body.refresh));

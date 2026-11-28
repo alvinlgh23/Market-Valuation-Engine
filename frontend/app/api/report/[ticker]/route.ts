@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { guardBuild, LimitError } from "../../../../lib/access";
+import { guardHeavy, LimitError } from "../../../../lib/access";
+import { hasSavedResearch } from "../../../../lib/stored";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -9,7 +10,9 @@ export async function GET(request: NextRequest, context: { params: Promise<unkno
   const raw = (await context.params) as { ticker?: unknown };
   const ticker = String(raw?.ticker ?? "").trim().toUpperCase();
   if (!/^[A-Z0-9.^=-]{1,12}$/.test(ticker) || ticker.startsWith("-")) return NextResponse.json({ error: "Invalid ticker." }, { status: 400 });
-  try { return await guardBuild(request, () => printReport(request, ticker)); }
+  // Notes exist only for saved companies; printing one is not counted but shares the build slots (Chromium is heavy).
+  if (!(await hasSavedResearch(ticker))) return NextResponse.json({ error: `No research note for ${ticker} yet. Open the company page first.` }, { status: 404 });
+  try { return await guardHeavy(() => printReport(request, ticker)); }
   catch (error) {
     if (error instanceof LimitError) return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     throw error;

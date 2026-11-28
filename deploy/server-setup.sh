@@ -21,15 +21,16 @@ if ! command -v docker >/dev/null; then
 fi
 
 # Oracle's Ubuntu images ship iptables rules that block everything but SSH.
-if ! sudo iptables -C INPUT -p tcp --dport 80 -j ACCEPT 2>/dev/null; then
+# The check uses the same match as the inserted rule, so rerunning this script adds nothing.
+if ! sudo iptables -C INPUT -m state --state NEW -p tcp --dport 80 -j ACCEPT 2>/dev/null; then
   sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT
   sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT
   sudo apt-get install -y iptables-persistent
   sudo netfilter-persistent save
 fi
 
-mkdir -p "$APP/state/cache" "$APP/state/data" "$APP/state/caddy-data" "$APP/state/caddy-config" "$APP/backups"
-sudo chown -R 1001:1001 "$APP/state/cache" "$APP/state/data"   # the app runs as uid 1001 inside the container
+mkdir -p "$APP/state/cache" "$APP/state/data/history" "$APP/state/settings" "$APP/state/caddy-data" "$APP/state/caddy-config" "$APP/backups"
+sudo chown -R 1001:1001 "$APP/state/cache" "$APP/state/data" "$APP/state/settings"   # the app runs as uid 1001 inside the container
 
 if [ ! -f "$APP/.env" ]; then
   echo "Create $APP/.env from deploy/env.example before the first start (the deploy script copies the template)."

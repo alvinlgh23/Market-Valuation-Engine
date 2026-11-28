@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { analyzeValuation } from "./valuation-service";
+import { guardRead } from "./access";
+import { hasSavedResearch } from "./stored";
 
 // The downloadable research note reads only what the site already computed: the judgment card (rules + checked AI
 // write-up), the valuation report and the stored company profile. Nothing here calculates a new number.
@@ -24,10 +26,13 @@ async function readJson(file: string): Promise<Json | null> {
 export async function loadReportData(tickerInput: string, options: { chart?: boolean } = {}): Promise<ReportData | null> {
   const ticker = tickerInput.trim().toUpperCase();
   if (!TICKER.test(ticker) || ticker.startsWith("-")) return null;
+  // Only a company the site has saved gets a note: an unknown ticker never starts a valuation from here (the page and
+  // its PDF are not counted builds). The valuation still waits its turn with the other Python reads.
+  if (!(await hasSavedResearch(ticker))) return null;
   const [card, stored, valuation, chart] = await Promise.all([
     readJson(path.join(ROOT, ".cache", "verdicts", `${ticker}.json`)),
     readJson(path.join(ROOT, ".cache", "company_economics", `${ticker}.json`)),
-    analyzeValuation(ticker).then((result) => result.report).catch(() => null),
+    guardRead(() => analyzeValuation(ticker)).then((result) => result.report).catch(() => null),
     options.chart === false ? Promise.resolve(null) : priceChart(ticker),
   ]);
   if (!card && !valuation) return null;

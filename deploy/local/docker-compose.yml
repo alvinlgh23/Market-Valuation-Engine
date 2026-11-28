@@ -11,9 +11,13 @@ services:
     env_file: .env
     environment:
       NODE_ENV: production
+      CHAINSTOX_WATCHLIST: /app/state/watchlist.json
+    # Only what the site writes is mounted: the cache, the signal history and the owner's watchlist (own folder,
+    # CHAINSTOX_WATCHLIST). The reference files in data/ come with the image, so code updates reach them.
     volumes:
       - ./state/cache:/app/.cache
-      - ./state/data:/app/data
+      - ./state/data/history:/app/data/history
+      - ./state/settings:/app/state
     ports:
       - "127.0.0.1:3100:3000"   # this Mac only: cloudflared and the owner's browser; never the LAN or the internet
     mem_limit: 4g
