@@ -27,6 +27,8 @@ a.countBuild("2.2.2.2", t0 + 3_600_002);
 assert.throws(() => a.countBuild("3.3.3.3", t0 + 3_600_003), (e) => e.code === "DAILY_LIMIT");
 a.countBuild("3.3.3.3", t0 + 86_400_000);                                    // next day resets
 assert.equal(a.clientIp(new Headers({ "x-forwarded-for": "9.9.9.9, 10.0.0.1" })), "9.9.9.9");
+// Cloudflare Tunnel: a forged X-Forwarded-For is ignored in favour of CF-Connecting-IP.
+assert.equal(a.clientIp(new Headers({ "x-forwarded-for": "6.6.6.6, 9.9.9.9", "cf-connecting-ip": "9.9.9.9" })), "9.9.9.9");
 
 // Busy queue: one running, one waiting, the third is turned away.
 a.resetLimits();

@@ -44,8 +44,10 @@ export function ownerFromCookie(value: string | undefined) {
 }
 
 export function clientIp(headers: Headers) {
-  // Behind Caddy the first X-Forwarded-For entry is the visitor; the app port is not exposed directly.
-  return (headers.get("x-forwarded-for")?.split(",")[0] || headers.get("x-real-ip") || "local").trim();
+  // Behind Cloudflare Tunnel (local hosting) CF-Connecting-IP is the visitor; Cloudflare keeps a visitor-sent
+  // X-Forwarded-For and appends to it, so its first entry could be forged there. Caddy (Oracle) drops any
+  // CF-Connecting-IP a visitor sends and overwrites X-Forwarded-For. The app port is never exposed directly.
+  return (headers.get("cf-connecting-ip") || headers.get("x-forwarded-for")?.split(",")[0] || headers.get("x-real-ip") || "local").trim();
 }
 
 const num = (name: string, fallback: number) => { const v = Number(process.env[name]); return Number.isFinite(v) && v > 0 ? v : fallback; };
