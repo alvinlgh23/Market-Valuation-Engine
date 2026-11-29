@@ -340,28 +340,9 @@ Future hooks are intentionally isolated in `api/cache.py` and `api/rate_limit.py
 so Redis, Postgres, or background jobs can be added later without changing the
 research engine.
 
-## Render Deployment
+## Deployment
 
-This repository includes `render.yaml`.
-
-Recommended Render settings:
-
-```text
-Service type: Web Service
-Build command: pip install -r requirements.txt
-Start command: uvicorn api.main:app --host 0.0.0.0 --port $PORT
-```
-
-Environment variables:
-
-```text
-ANALYSIS_TIMEOUT_SECONDS=90
-MAX_OUTPUT_CHARS=60000
-CACHE_ENABLED=true
-CACHE_TTL_SECONDS=900
-COMPANY_CACHE_TTL_SECONDS=900
-RATE_LIMIT_PER_MINUTE=10
-```
+The site runs on the Mac mini behind Cloudflare Tunnel; see `deploy/local/LOCAL.md` (and `deploy/LAUNCH.md` for the Oracle Cloud setup).
 
 No database is required for the first API version. The backend returns live
 stdout reports from the existing CLI and does not store user requests.
