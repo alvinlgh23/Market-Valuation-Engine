@@ -33,7 +33,7 @@ CHAINSTOX enforces five non-negotiable engineering invariants:
 
 ## 2. System Architecture & Data Topology
 
-CHAINSTOX is structured as a **six-layer deterministic computation pipeline paired with a hybrid Next.js/Python runtime**. Heterogeneous regulatory, macro, and market feeds are ingested at Layer 0, processed through specialist econometric sub-engines, company economics ontologies, dual-route valuation solvers, and two-stage orthogonalized return attribution, synthesized into a 6-axis judgment card in [company_verdict.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/company_verdict.py), and served via [research_system.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/research_system.py) and the Next.js subprocess bridge [python-runtime.ts](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/frontend/lib/python-runtime.ts).
+CHAINSTOX is structured as a **six-layer deterministic computation pipeline paired with a hybrid Next.js/Python runtime**. Heterogeneous regulatory, macro, and market feeds are ingested at Layer 0, processed through specialist econometric sub-engines, company economics ontologies, dual-route valuation solvers, and two-stage orthogonalized return attribution, synthesized into a 6-axis judgment card in [company_verdict.py](engine/company_verdict.py), and served via [research_system.py](engine/research_system.py) and the Next.js subprocess bridge [python-runtime.ts](frontend/lib/python-runtime.ts).
 
 ```mermaid
 flowchart TD
@@ -105,7 +105,7 @@ flowchart TD
 
 ## 3. Single-Company Valuation Engine: Mathematical Specification from Raw Filings to Reverse DCF
 
-Single-company valuation is executed by [intrinsic_valuation.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/intrinsic_valuation.py) in coordination with [market_inputs.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/market_inputs.py), [growth_inputs.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/growth_inputs.py), [security_units.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/security_units.py), and [valuation_what_if.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/valuation_what_if.py). Below is the exact sequence of gates, reconciliations, and equations executed for every ticker.
+Single-company valuation is executed by [intrinsic_valuation.py](engine/intrinsic_valuation.py) in coordination with [market_inputs.py](engine/market_inputs.py), [growth_inputs.py](engine/growth_inputs.py), [security_units.py](engine/security_units.py), and [valuation_what_if.py](engine/valuation_what_if.py). Below is the exact sequence of gates, reconciliations, and equations executed for every ticker.
 
 ### 3.1 Security Classification and Valuation Routing (`classify_security`)
 
@@ -125,16 +125,16 @@ Industrial free-cash-flow-to-firm (FCFF) models are invalid for balance-sheet in
 Commercial market feeds frequently emit incomplete stub columns right after a fiscal year ends (before the 10-K is filed) and routinely omit stock-based compensation (SBC) or interest expense. Five hygiene algorithms clean raw inputs prior to valuation:
 
 1. **Synchronized Unfiled-Column Stripping (`drop_unfiled_periods`)**: Any annual column lacking a finite number in `Total Revenue` or `Operating Cash Flow` is stripped simultaneously across the income statement, balance sheet, and cash-flow statement so index `[0]` always represents a complete, filed fiscal year. Row extraction (`_row`) strictly forbids compacting older periods into `[0]` when the latest year is `NaN`.
-2. **Targeted SEC XBRL Patching and Full SEC Failover (`_sec_fallback` & [sec_company.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/data_sources/sec_company.py))**:
+2. **Targeted SEC XBRL Patching and Full SEC Failover (`_sec_fallback` & [sec_company.py](engine/data_sources/sec_company.py))**:
    - On the primary path (Yahoo + SEC patch), missing `sbc` or `interest_expense` (common on `CAT`, `WMT`, `CRM`) triggers a direct lookup into SEC EDGAR `companyfacts` for matching `10-K` `us-gaap` tags spanning `[350, 380]` days. Unfiled values remain `None`, never coerced to `0`.
-   - When Yahoo rate-limits or `CHAINSTOX_COMPANY_PROVIDER=sec` is set, `FailoverStructuredCompanyProvider` ([company_research.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/company_research.py)) fails over to the native SEC XBRL engine [sec_company.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/data_sources/sec_company.py). It detects `us-gaap` (`10-K`) vs `ifrs-full` (`20-F`), selects the highest-priority single concept reaching the latest fiscal year-end (never splicing disparate tags across years), enforces `330..380`-day flow durations, wipes stale share tags whose dates lag latest revenue, extracts `StatementBusinessSegmentsAxis` segment breakdowns, and caches primary 10-K/20-F HTML blobs immutably by SHA-256 ([sec_filings.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/data_sources/sec_filings.py)).
+   - When Yahoo rate-limits or `CHAINSTOX_COMPANY_PROVIDER=sec` is set, `FailoverStructuredCompanyProvider` ([company_research.py](engine/company_research.py)) fails over to the native SEC XBRL engine [sec_company.py](engine/data_sources/sec_company.py). It detects `us-gaap` (`10-K`) vs `ifrs-full` (`20-F`), selects the highest-priority single concept reaching the latest fiscal year-end (never splicing disparate tags across years), enforces `330..380`-day flow durations, wipes stale share tags whose dates lag latest revenue, extracts `StatementBusinessSegmentsAxis` segment breakdowns, and caches primary 10-K/20-F HTML blobs immutably by SHA-256 ([sec_filings.py](engine/data_sources/sec_filings.py)).
 3. **Operating-Lease-Only Debt Recognition (`lease_only_debt`)**: Debt-free software companies (e.g., `PLTR`) often show positive `Total Debt` solely from ASC 842 `OperatingLeaseLiability` with no `Interest Expense` line. Rather than failing closed for missing interest or blindly assuming zero, `lease_only_debt()` inspects SEC XBRL: if $|\text{OperatingLeaseLiability} - \text{TotalDebt}| \le 0.01 \cdot \text{TotalDebt}$ and all 14 `INTEREST_BEARING_DEBT` concepts are zero or absent, after-tax interest add-back is explicitly set to $0.0$ because operating lease cost is already expensed inside EBIT.
-4. **SEC Discrete-Quarter TTM Revenue Growth ([growth_inputs.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/growth_inputs.py))**: Single-quarter YoY growth is distorted by seasonality. The system pulls discrete `80..120`-day quarters from `10-Q`/`10-K` filings and derives unfiled standalone fourth quarters by subtracting Q1–Q3 from `[330, 380]`-day full-year revenue:
+4. **SEC Discrete-Quarter TTM Revenue Growth ([growth_inputs.py](engine/growth_inputs.py))**: Single-quarter YoY growth is distorted by seasonality. The system pulls discrete `80..120`-day quarters from `10-Q`/`10-K` filings and derives unfiled standalone fourth quarters by subtracting Q1–Q3 from `[330, 380]`-day full-year revenue:
    $$Q_4 = \text{Rev}_{\text{FY}} - (Q_1 + Q_2 + Q_3)$$
    Given 8 consecutive quarters with the latest quarter aged $\le 200$ days, trailing-twelve-month YoY revenue growth is:
    $$g_{\text{TTM}} = \frac{\sum_{i=1}^{4} Q_i}{\sum_{i=5}^{8} Q_i} - 1$$
    Foreign 20-F filers lacking quarterly US-GAAP facts fall back cleanly to latest annual fiscal growth with explicit basis disclosure.
-5. **Self-Computed 2-Year Weekly OLS Beta ([market_inputs.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/market_inputs.py))**: Rather than trusting opaque vendor betas, the system aligns 2 years of weekly (`YYYY-Www` ISO week) close returns between the stock and `SPY` (requiring $\ge 52$ overlapping weeks), computes the OLS slope, and clamps to economically sensible bounds (falling back to $1.0$ if history is insufficient):
+5. **Self-Computed 2-Year Weekly OLS Beta ([market_inputs.py](engine/market_inputs.py))**: Rather than trusting opaque vendor betas, the system aligns 2 years of weekly (`YYYY-Www` ISO week) close returns between the stock and `SPY` (requiring $\ge 52$ overlapping weeks), computes the OLS slope, and clamps to economically sensible bounds (falling back to $1.0$ if history is insufficient):
    $$\beta_{\text{raw}} = \frac{\text{Cov}(r_{s,w}, r_{m,w})}{\text{Var}(r_{m,w})}, \quad \beta = \text{clamp}(\beta_{\text{raw}}, 0.25, 3.0)$$
 
 ### 3.3 Dual-Route Historical FCFF Reconciliation and Two-Base Protocol
@@ -163,7 +163,7 @@ The **Reconciliation Tolerance Gate** requires the two routes to agree within th
 
 $$|\text{FCFF}_{\text{NOPAT}} - \text{FCFF}_{\text{CFO}}| \le \max\Big(0.05 \cdot \max(|\text{FCFF}_{\text{NOPAT}}|, |\text{FCFF}_{\text{CFO}}|),\; 0.01 \cdot |\text{Rev}_0|\Big)$$
 
-- **Two-Base Fallback (`_two_base_report`)**: When all 10 inputs are present and both routes yield positive cash flow but diverge beyond tolerance, CHAINSTOX neither discards the company nor averages conflicting accounting definitions. Instead, it runs the **entire DCF and Reverse DCF engine twice**—once on the `nopat` base and once on the `cfo` base—downgrading status to `PROVISIONAL` (`CASH_FLOW_MEASURES_DIFFER`). Downstream, [company_verdict.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/company_verdict.py) publishes a directional valuation reading **only if both bases independently produce the exact same verdict**; otherwise it outputs `"Depends on which cash-flow measure"`.
+- **Two-Base Fallback (`_two_base_report`)**: When all 10 inputs are present and both routes yield positive cash flow but diverge beyond tolerance, CHAINSTOX neither discards the company nor averages conflicting accounting definitions. Instead, it runs the **entire DCF and Reverse DCF engine twice**—once on the `nopat` base and once on the `cfo` base—downgrading status to `PROVISIONAL` (`CASH_FLOW_MEASURES_DIFFER`). Downstream, [company_verdict.py](engine/company_verdict.py) publishes a directional valuation reading **only if both bases independently produce the exact same verdict**; otherwise it outputs `"Depends on which cash-flow measure"`.
 - If any required input is missing or either FCFF base is $\le 0$, valuation fails closed (`FAILED_FCFF_RECONCILIATION`).
 
 ### 3.4 Cost of Capital (WACC) Construction
@@ -229,7 +229,7 @@ To invert market price $P_{\text{mkt}}$ into implied growth expectations (`_reve
 
 $$f(g_1^*) = V(g_1^*) - P_{\text{mkt}} = 0, \quad g_1^* \in [-0.20,\; +0.50]$$
 
-1. **Bracket Test and Ceiling Stretch Multiple**: If $f(-0.20) \cdot f(+0.50) > 0$, the solver returns analytical state `NO_ECONOMIC_SOLUTION` rather than crashing. When $P_{\text{mkt}} > V(+0.50)$, [company_verdict.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/company_verdict.py) computes the **ceiling stretch multiple** (`price_to_max_case`):
+1. **Bracket Test and Ceiling Stretch Multiple**: If $f(-0.20) \cdot f(+0.50) > 0$, the solver returns analytical state `NO_ECONOMIC_SOLUTION` rather than crashing. When $P_{\text{mkt}} > V(+0.50)$, [company_verdict.py](engine/company_verdict.py) computes the **ceiling stretch multiple** (`price_to_max_case`):
    $$M_{\text{stretch}} = \frac{P_{\text{mkt}}}{V(+0.50)}$$
    quantifying how many multiples of the model's maximum $50\%$ first-year growth ceiling the market is paying (e.g., $4.9\times$ on `PLTR`).
 2. **80-Step Bisection**: When bracketed, bisection runs up to 80 iterations until $|V(g_{\text{mid}}) - P_{\text{mkt}}| \le \$0.005/\text{share}$ (interval width $0.70 / 2^{80} \approx 5.8 \times 10^{-25}$). Convergence within $10^{-6}$ of either bound flags `BOUNDARY_SOLUTION`.
@@ -242,10 +242,10 @@ $$f(g_1^*) = V(g_1^*) - P_{\text{mkt}} = 0, \quad g_1^* \in [-0.20,\; +0.50]$$
    $$\frac{P}{B} = \frac{\text{ROE} - g}{K_e - g} \implies \text{ROE}_{\text{implied}} = g + \frac{P}{B}(K_e - g)$$
    Implied ROE is compared against earned $\text{ROE}_{\text{latest}} = \frac{\text{NetIncome}_0}{(\text{Equity}_0 + \text{Equity}_{-1})/2}$ within a $\pm 2.0\text{pp}$ tolerance band (`ROE_BAND = 0.02`).
 
-2. **Cross-Currency ADR Company-Level FX Bridge (`_company_level_bridge` & [security_units.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/security_units.py))**:
+2. **Cross-Currency ADR Company-Level FX Bridge (`_company_level_bridge` & [security_units.py](engine/security_units.py))**:
    Foreign ADRs such as `TSM` trade in USD per ADS (1 ADS = 5 ordinary shares) while reporting financial statements in TWD across ~25.9B ordinary shares. `valuation_unit_gate()` blocks raw per-share division whenever `financialCurrency != quoteCurrency`. `_company_level_bridge()` fetches live spot FX ($\text{FX}_{\text{fin}\to\text{quote}}$), translates quoted market cap into reporting currency ($\text{MCap}_{\text{fin}} = \text{MCap}_{\text{quote}} / \text{FX}$), derives `price_per_model_share` $= \text{MCap}_{\text{fin}} / \text{Shares}_{\text{stmt}}$, executes DCF natively in reporting currency, and scales per-share outputs back into USD ADS units via `quote_per_model_share` $= P_{\text{quote}} / \text{price\_per\_model\_share}$.
 
-3. **Interactive Parameter Sandbox ([valuation_what_if.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/valuation_what_if.py))**:
+3. **Interactive Parameter Sandbox ([valuation_what_if.py](engine/valuation_what_if.py))**:
    Exposes bounded user overrides ($g_1 \in [-20\%, 50\%]$, $m_5 \in [2\%, 50\%]$, $\text{WACC} \in [5.5\%, 18\%]$, $g_\infty \in [0\%, 4.5\%]$, horizon $5$ or $10$ years) calibrated by `unit_factor = headline_base / raw_default`, recomputing both custom fair value and custom implied growth in real time.
 
 ### 3.9 Fail-Closed Internal Invariant Gate (`_validate`)
@@ -258,9 +258,9 @@ Before any valuation report is published, `_validate()` verifies eight mathemati
 
 Valuation math sees historical accounting dollars but is blind to physical scaling constraints. CHAINSTOX pairs DCF with a strictly read-only (`mutates_dcf_inputs = False`) economic diagnostic engine.
 
-### 4.1 16-Archetype Business Classifier and Incremental Margin Diagnostics ([company_economics.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/company_economics.py))
+### 4.1 16-Archetype Business Classifier and Incremental Margin Diagnostics ([company_economics.py](engine/company_economics.py))
 
-`BusinessModelClassifier` scores industry patterns (`+3`), business summary phrases (`+2`), gated sector signals (`+1`), margin/CapEx intensity reinforcements (`+1` only when metadata already matched), semiconductor foundry vs fabless disambiguation, and declarative overrides (`COMPANY_ECONOMICS_OVERRIDES`, zero ticker-specific functions allowed) across **16 archetypes** defined in [company_economics_registry.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/company_economics_registry.py).
+`BusinessModelClassifier` scores industry patterns (`+3`), business summary phrases (`+2`), gated sector signals (`+1`), margin/CapEx intensity reinforcements (`+1` only when metadata already matched), semiconductor foundry vs fabless disambiguation, and declarative overrides (`COMPANY_ECONOMICS_OVERRIDES`, zero ticker-specific functions allowed) across **16 archetypes** defined in [company_economics_registry.py](engine/company_economics_registry.py).
 
 Incremental operating and FCF margins are computed strictly when $\Delta\text{Rev} > 0$ (preventing negative-over-negative ratio mirages during revenue contractions):
 
@@ -268,16 +268,16 @@ $$m_{\text{EBIT, inc}} = \frac{\text{EBIT}_0 - \text{EBIT}_{-1}}{\text{Rev}_0 - 
 
 alongside archetype-specific diagnostics such as $(g_{\text{Inventory}} - g_{\text{Revenue}})$ for hardware/semiconductors and $(g_{\text{Revenue}} - g_{\text{CapEx}})$ for cloud hyperscalers, auditing DCF margin assumptions (`SUPPORTED`, `TOO_AGGRESSIVE`, `TOO_CONSERVATIVE` at $\pm 5\text{pp}$).
 
-### 4.2 Phase 7 Epistemic Sufficiency State Machine ([evidence_contracts.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/evidence_contracts.py))
+### 4.2 Phase 7 Epistemic Sufficiency State Machine ([evidence_contracts.py](engine/evidence_contracts.py))
 
 Equity narratives routinely commit the fallacy of asserting causal physical bottlenecks from indirect accounting proxies (e.g., inferring "capacity-constrained" solely from rising CapEx). `EvidenceEnvelope` separates provenance (`OBSERVED_LIVE`, `DOCUMENTARY_VERIFIED`, `MACHINE_EXTRACTED`, `PROXY`, `FIXTURE`), provider health, and constraint sufficiency (`assess_constraint_claim`):
 - Financial proxies (`proxy_ids` without verified direct KPIs) resolve strictly to `ConstraintStatus.EVIDENCE_INSUFFICIENT` and at most `POSSIBLY_*`.
 - Unreviewed LLM filing extractions (`direct_verified = False`) are capped at `POTENTIALLY_BINDING` and can **never** establish `OBSERVED_BINDING`.
 - Without attested bottleneck-direction facts, `primary_constraint` defaults safely to `ConstraintType.UNKNOWN`.
 
-### 4.3 Phase 8 Operational Comparability and Exact Shapley Revenue Bridge ([operational_research.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/operational_research.py))
+### 4.3 Phase 8 Operational Comparability and Exact Shapley Revenue Bridge ([operational_research.py](engine/operational_research.py))
 
-Curated KPI time series in [operational_series.json](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/data/operational_series.json) must pass **10 comparability checks** (issuer, metric, period basis, definition version, scope, measurement, unit, currency, duration within $8$ days, and adjacent fiscal cadence) and unit-aware differencing (suppressing relative `%` growth on share/ratio units so a $69\% \to 74\%$ node-mix shift is reported as $+5\text{pp}$, not $+7.2\%$).
+Curated KPI time series in [operational_series.json](data/operational_series.json) must pass **10 comparability checks** (issuer, metric, period basis, definition version, scope, measurement, unit, currency, duration within $8$ days, and adjacent fiscal cadence) and unit-aware differencing (suppressing relative `%` growth on share/ratio units so a $69\% \to 74\%$ node-mix shift is reported as $+5\text{pp}$, not $+7.2\%$).
 
 For multiplicative revenue identities $R = N \times \text{ARPC}$, naive first-order attribution leaves an interaction residual $\Delta N \cdot \Delta\text{ARPC}$. CHAINSTOX applies **exact two-factor symmetric Shapley decomposition** (midpoint weights), guaranteeing zero-residual additivity:
 
@@ -285,7 +285,7 @@ $$\Delta R_{\text{Volume}} = (N_1 - N_0)\,\frac{\text{ARPC}_0 + \text{ARPC}_1}{2
 
 $$\Delta R_{\text{Volume}} + \Delta R_{\text{Price/Mix}} \equiv N_1 \text{ARPC}_1 - N_0 \text{ARPC}_0 = R_1 - R_0$$
 
-### 4.4 SEC XBRL Operating Strain Signals and Dynamic Quarterly Reader ([operating_metrics.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/operating_metrics.py) & [quarterly_read.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/quarterly_read.py))
+### 4.4 SEC XBRL Operating Strain Signals and Dynamic Quarterly Reader ([operating_metrics.py](engine/operating_metrics.py) & [quarterly_read.py](engine/quarterly_read.py))
 
 1. **Tag-Switch-Aware XBRL Operating Signals (`operating_metrics.py`)**: Extracts 8 US-GAAP concepts (RPO/backlog, deferred revenue/customer prepayments, inventory, receivables, bank deposits, bank loans, CapEx, R&D), dynamically selecting the concept reaching the newest filing date. Comparing YoY metric growth against matched-period sales growth (`GAP = 10pp`): backlog/prepayments outgrowing sales by $> +10\text{pp}$ flags `Demand building`; inventory or receivables outgrowing sales by $> +10\text{pp}$ flags `Building up faster than sales` alongside days-of-sales $\text{Days} = \frac{\text{Balance}}{\text{QuarterSales}} \times 91.25$; banks compare loan growth directly against deposit growth.
 2. **Proportional Quarterly Acceleration Reader (`quarterly_read.py`)**: Evaluates balance-sheet health (`STRONG` when TTM $\text{FCF} > 0$ and net cash or $\text{NetDebt}/\text{EBITDA} < 2.0\times$; `WEAK` when $\text{FCF} < 0$ or $\text{NetDebt}/\text{EBITDA} > 4.0\times$). To avoid flagging a hyper-grower easing from $55\%$ to $51\%$ as "deteriorating," a fundamental revenue shift requires exceeding both a $3\text{pp}$ floor and $20\%$ of prior growth (or $\pm 1\text{pp}$ YoY operating margin change):
@@ -298,13 +298,13 @@ $$\Delta R_{\text{Volume}} + \Delta R_{\text{Price/Mix}} \equiv N_1 \text{ARPC}_
 
 Decomposing a stock's 1-month or 3-month return via naive regression on macro factors, `SPY`, and cap-weighted sector ETFs (`XLK`, `SMH`) fails for two econometric reasons: (1) `SPY` and sector ETFs already embed macro shocks, stealing explanatory credit from macro variables; and (2) mega-caps like `NVDA` or `AAPL` constitute $>20\%$ of cap-weighted ETFs, regressing the stock on itself.
 
-### 5.1 Empirical Macro Exposure Validation ([exposure_map.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/exposure_map.py))
+### 5.1 Empirical Macro Exposure Validation ([exposure_map.py](engine/exposure_map.py))
 
 Prior exposure hypotheses across all 16 archetypes are tested over 5 years (`261` completed Friday `W-FRI` weeks) and 53 rolling 52-week windows by regressing **equal-weight archetype ETFs** (`RSPT`, `XSD`, `XSW`, `RSPF`) minus equal-weight S&P 500 (`RSP`) against 11 macro series:
 - **`CONFIRMED`**: Sign matches economic prior, $|t| \ge 2.0$, and rolling 52-week sign consistency $\ge 60\%$.
-- **`DOWNGRADED` (Excluded)**: $|t| \ge 2.0$ with **opposite** sign. In [exposure_validation.json](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/data/exposure_validation.json), `COMMODITY_PRODUCER -> usd` ($t = +3.00$) and `SECTOR_XLRE -> credit` ($t = -5.13$) were empirically falsified and automatically stripped from downstream voting and attribution; linear `long_rates` betas on software, semis, and hyperscalers scored `WEAK` due to regime instability.
+- **`DOWNGRADED` (Excluded)**: $|t| \ge 2.0$ with **opposite** sign. In [exposure_validation.json](data/exposure_validation.json), `COMMODITY_PRODUCER -> usd` ($t = +3.00$) and `SECTOR_XLRE -> credit` ($t = -5.13$) were empirically falsified and automatically stripped from downstream voting and attribution; linear `long_rates` betas on software, semis, and hyperscalers scored `WEAK` due to regime instability.
 
-### 5.2 Two-Stage Orthogonalized OLS Return Decomposition ([price_attribution.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/price_attribution.py))
+### 5.2 Two-Stage Orthogonalized OLS Return Decomposition ([price_attribution.py](engine/price_attribution.py))
 
 Attribution operates on completed Friday (`W-FRI`) weekly log returns (bridging post-Friday intra-week days via `_recent_daily_move`), replaces all cap-weighted sector ETFs with **equal-weight peers** (`XLK -> RSPT`, `SMH -> XSD`), excludes simultaneous `volatility` (`VIX`), and fits strictly **out-of-window on the 104 weeks prior** to the 13-week attribution window (`MIN_FIT_WEEKS = 80`).
 
@@ -329,7 +329,7 @@ Let $F_t \in \mathbb{R}^k$ denote non-downgraded macro factor returns, $M_t$ den
 
 ## 6. Macro, Liquidity, Sector Flow, and Cross-Border Econometric Engines
 
-### 6.1 Core Market Scoring and Tracking-Error-Adjusted Sector Tiers ([Valuation_model.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/Valuation_model.py))
+### 6.1 Core Market Scoring and Tracking-Error-Adjusted Sector Tiers ([Valuation_model.py](engine/Valuation_model.py))
 
 Bounded linear scoring $\mathcal{S}(x, s) = \text{clamp}\left(50 + \frac{\pm x}{s}\cdot 50,\, 0,\, 100\right)$ combines 63-day rate, USD, curve, credit (`HYG - IEF`), and VIX readings into price-based market liquidity and macro scores:
 
@@ -341,29 +341,29 @@ Calendar-keyed `latest_yoy()` matches `YYYY-MM` strings rather than row offsets 
 
 $$\text{VolAdjScore} = 0.35\frac{\text{RS}_{21}}{\sigma_{21}} + 0.40\frac{\text{RS}_{63}}{\sigma_{63}} + 0.25\frac{\text{RS}_{126}}{\sigma_{126}}, \quad \sigma_w = \text{std}(r_{\text{ETF}, d} - r_{\text{SPY}, d})\sqrt{w}$$
 
-### 6.2 Sector Participation Breadth and Crowding Gate ([sector_flow.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/sector_flow.py))
+### 6.2 Sector Participation Breadth and Crowding Gate ([sector_flow.py](engine/sector_flow.py))
 
 For each sector ETF's top-10 holdings, `sector_flow.py` computes 50D/200D SMA breadth (`breadth_50`, `breadth_200`), 20D dollar-volume own-history percentile (`dollar_vol_pct`), and 20D up/down volume ratio. A sector is flagged **`CROWDED`** when all three heat conditions hold simultaneously (`EXTENDED` if 2 of 3):
 
 $$\text{Breadth}_{50\text{D}} \ge 0.80 \quad \land \quad \text{DollarVolPct}_{20\text{D}} \ge 0.80 \quad \land \quad \text{RelStrengthPct}_{3\text{M}} \ge 0.67$$
 
-### 6.3 Cross-Asset Risk Regime v2 ([risk_regime.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/risk_regime.py))
+### 6.3 Cross-Asset Risk Regime v2 ([risk_regime.py](engine/risk_regime.py))
 
 Evaluating 12 cross-asset 20D groups (`SPY`, `RSP`, momentum basket, `SMH/SOXX`, defensives, global ex-US, `EWL`, `HYG - LQD`, `^VIX`, `TLT/IEF`, `GLD`, `UUP`, requiring $\ge 55\%$ coverage), a deterministic priority cascade classifies regimes into: (1) `Liquidity / Inflation Stress` (stocks and bonds falling together with USD stress), (2) `Broad Risk-Off`, (3) `Narrow Leadership Unwind`, (4) `Healthy Rotation`, and (5) **`No Dominant Stress`**—an explicit calm override introduced in v2 after backtests revealed v1 defaulted $88\%$ of calm trading days into `"Healthy Rotation"`.
 
 ### 6.4 Central Bank Compass, Policy Liquidity, and Adaptive Real-Yield Trends (`Centralbank-Compass/`)
 
-1. **5-Block Reaction Function and Realism Gate ([scoring.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/Centralbank-Compass/central-bank-compass/src/scoring.py), [policy_signal.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/Centralbank-Compass/central-bank-compass/src/policy_signal.py))**: Scores `inflation`, `-labor`, `-growth`, `-financial`, and `currency` across `US`, `EZ`, `JP`, `SG`, and `CN`. `TIGHTENING` (`policy_score > 30`) is gated by a strict realism check requiring `inflation == HIGH`, accelerating 3M trend, **and** `LOW` weakness across labor, growth, and financial stress simultaneously; otherwise it downgrades to `HOLD (Hawkish)`.
-2. **Expanding-Window L2 Multinomial Logistic Regression ([probability_model.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/Centralbank-Compass/central-bank-compass/src/probability_model.py))**: Standardizes 23 monthly US macro series via expanding Z-scores (`min_periods = 24`) and trains a 3-class (`EASING`, `HOLD`, `TIGHTENING` at $\pm 12.5\text{bps}$ forward `FEDFUNDS` threshold) L2-regularized multinomial logit via 700 batch gradient-descent epochs ($\eta = 0.08, \lambda = 0.02$), averaging 3M and 6M probability vectors (with Z-score heuristic fallback and a dedicated threshold-logit softmax model for BoJ normalization in [japan_pressure.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/Centralbank-Compass/central-bank-compass/src/japan_pressure.py)). Policy Liquidity (`liquidity.py`, weighted `0.40 US, 0.25 CN, 0.15 EZ, 0.15 JP, 0.05 SG`) is displayed side-by-side with price-based Market Liquidity without merging.
+1. **5-Block Reaction Function and Realism Gate ([scoring.py](https://github.com/alvinlgh23/Central-Bank-Compass/blob/main/src/scoring.py), [policy_signal.py](https://github.com/alvinlgh23/Central-Bank-Compass/blob/main/src/policy_signal.py))**: Scores `inflation`, `-labor`, `-growth`, `-financial`, and `currency` across `US`, `EZ`, `JP`, `SG`, and `CN`. `TIGHTENING` (`policy_score > 30`) is gated by a strict realism check requiring `inflation == HIGH`, accelerating 3M trend, **and** `LOW` weakness across labor, growth, and financial stress simultaneously; otherwise it downgrades to `HOLD (Hawkish)`.
+2. **Expanding-Window L2 Multinomial Logistic Regression ([probability_model.py](https://github.com/alvinlgh23/Central-Bank-Compass/blob/main/src/probability_model.py))**: Standardizes 23 monthly US macro series via expanding Z-scores (`min_periods = 24`) and trains a 3-class (`EASING`, `HOLD`, `TIGHTENING` at $\pm 12.5\text{bps}$ forward `FEDFUNDS` threshold) L2-regularized multinomial logit via 700 batch gradient-descent epochs ($\eta = 0.08, \lambda = 0.02$), averaging 3M and 6M probability vectors (with Z-score heuristic fallback and a dedicated threshold-logit softmax model for BoJ normalization in [japan_pressure.py](https://github.com/alvinlgh23/Central-Bank-Compass/blob/main/src/japan_pressure.py)). Policy Liquidity (`liquidity.py`, weighted `0.40 US, 0.25 CN, 0.15 EZ, 0.15 JP, 0.05 SG`) is displayed side-by-side with price-based Market Liquidity without merging.
 3. **Adaptive Volatility-Scaled Real-Yield & Dollar-Tide Confirmation (`real_yield.py`, `dollar_tide.py`)**: Decomposes 10Y nominal yields via TIPS real yields (`DFII10`) and breakevens (`T10YIE`). Trend confirmation requires aligned 1M and 3M moves exceeding an adaptive volatility threshold derived from the trailing 120-month median absolute 1M change:
    $$\Delta_{\text{material, rates}} = \max\Big(0.05\text{pp},\; 0.75 \cdot \text{median}_{120\text{M}}(|\Delta_{1\text{M}}|)\Big)$$
 
 ### 6.5 US 27-Metric Inflation Pipeline, S&P 500 Profit Concentration, and CME FedWatch
 
-1. **5-Pipeline Inflation Separation ([inflation_pressure.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/inflation_pressure.py))**: Tracks 27 series across `Wages` (Atlanta Fed Wage Tracker, ECI, AHE, ULC), `Shelter` (Zillow ZORI, CPI Rent/OER), `Services`, `Energy`, and `Goods` plus 4 headline/core CPI & PCE anchors, separating 1–3M momentum from 3–6M upstream pipeline pressure (`Easing`, `Sticky`, `Reaccelerating`, `Mixed / Two-sided`).
-2. **CIK-Deduplicated S&P 500 Earnings Breadth and FedWatch Futures Math ([market_earnings.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/market_earnings.py), [market_story.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/market_story.py))**: Aggregates quarterly normalized income across ~500 S&P 500 constituents deduplicated by SEC `CIK` (preventing dual-share classes like `GOOGL/GOOG` from double-counting profits), measures `k50`/`k80` profit concentration, decomposes index log return into profit share $\frac{\ln(1 + g_{\text{profit}})}{\ln(1 + r_{\text{index}})}$ (`>=60%` `PROFIT_LED`, `<=40%` `STORY_LED`), and prices next-FOMC rate probabilities directly from day-weighted 30-Day Fed Funds futures (`ZQ`).
+1. **5-Pipeline Inflation Separation ([inflation_pressure.py](engine/inflation_pressure.py))**: Tracks 27 series across `Wages` (Atlanta Fed Wage Tracker, ECI, AHE, ULC), `Shelter` (Zillow ZORI, CPI Rent/OER), `Services`, `Energy`, and `Goods` plus 4 headline/core CPI & PCE anchors, separating 1–3M momentum from 3–6M upstream pipeline pressure (`Easing`, `Sticky`, `Reaccelerating`, `Mixed / Two-sided`).
+2. **CIK-Deduplicated S&P 500 Earnings Breadth and FedWatch Futures Math ([market_earnings.py](engine/market_earnings.py), [market_story.py](engine/market_story.py))**: Aggregates quarterly normalized income across ~500 S&P 500 constituents deduplicated by SEC `CIK` (preventing dual-share classes like `GOOGL/GOOG` from double-counting profits), measures `k50`/`k80` profit concentration, decomposes index log return into profit share $\frac{\ln(1 + g_{\text{profit}})}{\ln(1 + r_{\text{index}})}$ (`>=60%` `PROFIT_LED`, `<=40%` `STORY_LED`), and prices next-FOMC rate probabilities directly from day-weighted 30-Day Fed Funds futures (`ZQ`).
 
-### 6.6 KOSPI Wavelet-Granger-GARCH Monitor ([KOSPI_Backend_v2.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/KOSPI/KOSPI_Backend_v2.py))
+### 6.6 KOSPI Wavelet-Granger-GARCH Monitor ([KOSPI_Backend_v2.py](https://github.com/alvinlgh23/KOSPI_Signal_Monitor/blob/main/KOSPI_Backend_v2.py))
 
 Applies level-3 Daubechies-4 (`db4`) discrete wavelet denoising (`pywt.wavedec`, zeroing detail levels $D_1..D_3$, computing $\text{SNR} = \text{Var}(\text{Signal})/\text{Var}(\text{Noise})$), tests 7-lag Granger causality against `^KS11` with **Bonferroni multiple-testing correction**:
 
@@ -373,13 +373,13 @@ scores lead-lag strength via $\big(\text{Pts}_{\text{Granger}} + \text{Pts}_{\te
 
 ### 6.7 MAS Shadow S\$NEER Constrained Basket Inference (`NEER/`)
 
-Because the Monetary Authority of Singapore (MAS) manages SGD against an undisclosed trade-weighted basket, [basket_inference.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/NEER/basket_inference.py) implements **Frankel-Wei constrained SLSQP regression** using Swiss Franc (`CHF`) numeraire weekly log returns across 12 partner currencies over rolling 104-week windows lagged by $+1$ day (zero look-ahead) into a chain-linked geometric index against a piecewise log-linear MPS policy band ($\pm 2.0\%$):
+Because the Monetary Authority of Singapore (MAS) manages SGD against an undisclosed trade-weighted basket, [basket_inference.py](https://github.com/alvinlgh23/SGD-NEER-shadow-model/blob/main/basket_inference.py) implements **Frankel-Wei constrained SLSQP regression** using Swiss Franc (`CHF`) numeraire weekly log returns across 12 partner currencies over rolling 104-week windows lagged by $+1$ day (zero look-ahead) into a chain-linked geometric index against a piecewise log-linear MPS policy band ($\pm 2.0\%$):
 
 $$\min_{c,\, w} \sum_{t} \left( \Delta \ln(\text{CHF/SGD})_t - c - \sum_{k=1}^{12} w_k \Delta \ln(\text{CHF/CCY}_k)_t \right)^2 \quad \text{s.t.} \quad w_k \ge 0,\; \sum_{k=1}^{12} w_k = 1$$
 
-When [neer_safe_haven.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/neer_safe_haven.py) tested Shadow S\$NEER over 252 weeks, it found pro-cyclical behavior ($r_{\text{VIX}} = -0.20, r_{\text{SPY}} = +0.17$), falsifying the safe-haven hypothesis and removing SGD from the global environment layer.
+When `neer_safe_haven.py` tested Shadow S\$NEER over 252 weeks, it found pro-cyclical behavior ($r_{\text{VIX}} = -0.20, r_{\text{SPY}} = +0.17$), falsifying the safe-haven hypothesis and removing SGD from the global environment layer.
 
-### 6.8 Unified Environment and Yen Carry "Fuel + Trigger" Switch ([environment.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/environment.py))
+### 6.8 Unified Environment and Yen Carry "Fuel + Trigger" Switch ([environment.py](engine/environment.py))
 
 Normalizes 11 macro factors into own-history terciles ($\ge 0.67$ rising, $\le 0.33$ falling, min $60$ obs) and models Yen Carry tail risk via a non-linear binary switch (`UNWIND_RISK` if `USD/JPY 3M < -3%` or `VIX > 24`) paired with a **Fuel + Trigger early-warning detector** (Fuel: US–JP 10Y spread $\ge 2.0\text{pp}$, CFTC leveraged funds net short JPY, `USD/JPY 3M >= +3%`; Trigger: BoJ MPM within $\le 21$ days, spread compression $\le -0.30\text{pp}$, JPY surge).
 
@@ -387,7 +387,7 @@ Normalizes 11 macro factors into own-history terciles ($\ge 0.67$ rising, $\le 0
 
 ## 7. The 6-Axis Judgment Card and Empirical Self-Pruning Loop
 
-### 7.1 Six Orthogonal Axes Across Four Information Families ([company_verdict.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/company_verdict.py))
+### 7.1 Six Orthogonal Axes Across Four Information Families ([company_verdict.py](engine/company_verdict.py))
 
 | Decision Horizon | Axis ID | Information Family | Core Signal & Rule Logic |
 | :--- | :--- | :--- | :--- |
@@ -408,15 +408,15 @@ Implied growth is judged against $[\min(r_{\text{faded}}) - 5\text{pp},\; \max(r
 
 ### 7.3 Three Self-Falsifying Empirical Gates
 
-1. **Cross-Sectional & Time-Series Signal Pruning (`signal_validation.py` / [signal_validation.json](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/data/signal_validation.json))**: Cross-sectional Spearman IC across 34 ETFs confirmed `rel_1m` ($\text{IC} = +0.086, t = 2.32$) but proved `rel_3m`, `rel_6m`, `breadth_50`, and `breadth_200` carry `NO_INFORMATION` ($|t| < 1.0$, hit rate $0.47 \sim 0.53$)—automatically removing them from `flow_axis`. Time-series tests found `vix_score` was `REVERSED` ($r = -0.35, t = -2.17$; raw VIX level positively predicted next-month SPY returns $r = +0.44, t = +2.78$), automatically demoting `volatility` to non-voting `context`.
-2. **2005–2026 Walk-Forward Scenario Suppression (`scenario_validation.py` / [scenario_validation.json](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/data/scenario_validation.json))**: Zero of 8 macro-analog and sector-momentum rules beat naive baselines out-of-sample (`analog_market` hit $71.1\%$ vs $73.6\%$ always-up base rate), suppressing directional sector forecasts in [market_story.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/market_story.py).
-3. **Zero-Backfill Spell-Deduplicated Forward Ledger ([track_record.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/track_record.py))**: Collapses consecutive identical daily verdicts into single independent `spells` scored at 21, 63, 126, and 252 trading days vs `SPY` using strictly `LIVE` records, locking status to `COLLECTING` until $\ge 20$ matured spells across $\ge 10$ companies exist.
+1. **Cross-Sectional & Time-Series Signal Pruning (`signal_validation.py` / [signal_validation.json](data/signal_validation.json))**: Cross-sectional Spearman IC across 34 ETFs confirmed `rel_1m` ($\text{IC} = +0.086, t = 2.32$) but proved `rel_3m`, `rel_6m`, `breadth_50`, and `breadth_200` carry `NO_INFORMATION` ($|t| < 1.0$, hit rate $0.47 \sim 0.53$)—automatically removing them from `flow_axis`. Time-series tests found `vix_score` was `REVERSED` ($r = -0.35, t = -2.17$; raw VIX level positively predicted next-month SPY returns $r = +0.44, t = +2.78$), automatically demoting `volatility` to non-voting `context`.
+2. **2005–2026 Walk-Forward Scenario Suppression (`scenario_validation.py` / [scenario_validation.json](data/scenario_validation.json))**: Zero of 8 macro-analog and sector-momentum rules beat naive baselines out-of-sample (`analog_market` hit $71.1\%$ vs $73.6\%$ always-up base rate), suppressing directional sector forecasts in [market_story.py](engine/market_story.py).
+3. **Zero-Backfill Spell-Deduplicated Forward Ledger ([track_record.py](engine/track_record.py))**: Collapses consecutive identical daily verdicts into single independent `spells` scored at 21, 63, 126, and 252 trading days vs `SPY` using strictly `LIVE` records, locking status to `COLLECTING` until $\ge 20$ matured spells across $\ge 10$ companies exist.
 
 ---
 
 ## 8. System Operations, Hybrid Runtime, and Deterministic AI Guardrails
 
-### 8.1 Autonomous Daily Refresh Lifecycle ([daily_refresh.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/daily_refresh.py)) and Append-Only `SignalStore`
+### 8.1 Autonomous Daily Refresh Lifecycle ([daily_refresh.py](engine/daily_refresh.py)) and Append-Only `SignalStore`
 
 ```mermaid
 sequenceDiagram
@@ -441,17 +441,17 @@ sequenceDiagram
 
 Every disk snapshot uses **write-to-`.tmp` followed by POSIX atomic `rename`**, streaming progress every $4\text{s}$ to `.cache/daily/status.json`. `signal_history.py` persists partitioned append-only JSONL files (`data/history/`), separating `LIVE` from `BACKFILL` so historical daily calls can never be overwritten retroactively.
 
-### 8.2 Hybrid Next.js / Python Subprocess Sandbox and `<10ms` 3-Tier Cache ([python-runtime.ts](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/frontend/lib/python-runtime.ts))
+### 8.2 Hybrid Next.js / Python Subprocess Sandbox and `<10ms` 3-Tier Cache ([python-runtime.ts](frontend/lib/python-runtime.ts))
 
-1. **Allowlisted Shell-Free Execution**: Next.js invokes only allowlisted scripts (principally [research_system.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/research_system.py)) via `execFile("python3", ["-B", scriptPath, ...args])` with regex-validated tickers, eliminating shell-injection surfaces.
+1. **Allowlisted Shell-Free Execution**: Next.js invokes only allowlisted scripts (principally [research_system.py](engine/research_system.py)) via `execFile("python3", ["-B", scriptPath, ...args])` with regex-validated tickers, eliminating shell-injection surfaces.
 2. **Three-Tier `mtimeMs`-Invalidated Cache**: L1 in-memory Node RAM cache checks `fs.stat(".cache/research/core-market.json").mtimeMs` on each request to auto-invalidate across processes; L2 `.cache/` JSON snapshots serve `loadToday`, `readCachedVerdict`, and `searchTickers` directly in TypeScript in **`<10ms` with zero Python interpreter startup**; L3 bundled snapshots guarantee offline structural boot.
 3. **Atomic Client Snapshot Reconciliation, Plain/Pro Dual Register, and PDF Export**: Global `snapshotKey` matching prevents cross-panel staleness tearing; every payload carries Plain (jargon-free) and Pro (institutional) text registers; `/api/report/[ticker]` renders print-grade A4 PDFs via headless Playwright Chromium.
 
-### 8.3 Two-Path Sandboxed AI Architecture and Six Deterministic Verification Gates ([ai_checks.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/ai_checks.py))
+### 8.3 Two-Path Sandboxed AI Architecture and Six Deterministic Verification Gates ([ai_checks.py](engine/ai_checks.py))
 
 LLMs never compute numbers or alter axis verdicts:
-- **Path A — Human-Gated Qualitative Extraction ([qualitative_evidence.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/qualitative_evidence.py))**: Uses native Gemini structured output (`seed=0`) to extract filing KPI candidates, enforcing 5 deterministic checks (catalog membership, $\ge 20$-char verbatim substring match, $0.5\%$ numeric-to-quote match including word-numbers/scales, ISO date bounds, and $1.5\%$ conflict detection) and holding candidates in `PENDING_REVIEW` (`MACHINE_EXTRACTED`) until human CLI `evidence accept`.
-- **Path B — Six-Gate Filing & Card Translator ([llm_gateway.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/llm_gateway.py), [filing_reviewer.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/filing_reviewer.py), [company_writeup.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/company_writeup.py))**: Routes OpenRouter (`Nemotron 3 Ultra`) $\to$ Groq (`Qwen 3.8 27B`) under daily call caps. Every response must pass six deterministic gates in [ai_checks.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/ai_checks.py):
+- **Path A — Human-Gated Qualitative Extraction ([qualitative_evidence.py](engine/qualitative_evidence.py))**: Uses native Gemini structured output (`seed=0`) to extract filing KPI candidates, enforcing 5 deterministic checks (catalog membership, $\ge 20$-char verbatim substring match, $0.5\%$ numeric-to-quote match including word-numbers/scales, ISO date bounds, and $1.5\%$ conflict detection) and holding candidates in `PENDING_REVIEW` (`MACHINE_EXTRACTED`) until human CLI `evidence accept`.
+- **Path B — Six-Gate Filing & Card Translator ([llm_gateway.py](engine/llm_gateway.py), [filing_reviewer.py](engine/filing_reviewer.py), [company_writeup.py](engine/company_writeup.py))**: Routes OpenRouter (`Nemotron 3 Ultra`) $\to$ Groq (`Qwen 3.8 27B`) under daily call caps. Every response must pass six deterministic gates in [ai_checks.py](engine/ai_checks.py):
   1. Strict JSON schema and length bounds;
   2. **Verbatim $\ge 20$-char SEC MD&A substring verification** (whitespace-normalized exact match);
   3. **`unchecked_numbers`**: Every emitted number ($>12$, excluding years and glossary examples) must match an approved input card or quote number within display rounding;
@@ -477,9 +477,9 @@ LLMs never compute numbers or alter axis verdicts:
 
 ### 9.2 Epistemic, Accounting, and SEC Filing Coverage Limitations
 
-1. **Structural `ConstraintType.UNKNOWN` Ceiling**: Because `direct_direction` and `proxy_direction` are intentionally set to `None` in [company_economics.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/company_economics.py) pending approved sufficiency rules, live companies without manually attested bottleneck-direction facts universally resolve `primary_constraint` to `UNKNOWN`.
-2. **US-GAAP XBRL Blindness to Non-GAAP KPIs and Documentary Zero-Debt Tag Gaps**: Standard XBRL lacks SaaS NRR, ARPU, fab utilization, or store counts, while [operational_series.json](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/data/operational_series.json) covers only 3 benchmark tickers (`PLTR`, `TSM`, `NVDA`) and `operational_evidence.json` covers 11 tickers. Moreover, when a debt-free issuer stops tagging `LongTermDebt*` years after retiring debt (`PLTR`'s last XBRL debt tag dates to FY2021), `sec_company._select_debt` flags unaligned legacy tags as `PARTIAL`, blocking SEC-only DCF despite prose confirming zero debt. Transition fiscal years outside `330..380` days are also dropped.
-3. **20-F Foreign Issuer `us-gaap`/`USD` Hardcoding and SEC-Failover ADR Deadlock**: [growth_inputs.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/growth_inputs.py), [operating_metrics.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/operating_metrics.py), and `_sec_fallback` inspect only `us-gaap` `USD` facts, leaving `20-F` IFRS filers (`TSM`) without SEC TTM growth or XBRL strain signals. On the SEC-only failover path, `market_inputs.py` withholds `market_cap` when quote currency (`USD`) $\ne$ reporting currency (`TWD`), starving `_company_level_bridge` and failing closed with `SECURITY_UNIT_AMBIGUITY`. Meanwhile, `filing_reviewer.py` hits `NO_SOURCE` on foreign filers lacking 10-Qs (`TSM`) and certain `10-Q Item 2` layouts (`AMD`, `JPM`), and `8-K Exhibit 99` earnings call transcripts are not ingested.
+1. **Structural `ConstraintType.UNKNOWN` Ceiling**: Because `direct_direction` and `proxy_direction` are intentionally set to `None` in [company_economics.py](engine/company_economics.py) pending approved sufficiency rules, live companies without manually attested bottleneck-direction facts universally resolve `primary_constraint` to `UNKNOWN`.
+2. **US-GAAP XBRL Blindness to Non-GAAP KPIs and Documentary Zero-Debt Tag Gaps**: Standard XBRL lacks SaaS NRR, ARPU, fab utilization, or store counts, while [operational_series.json](data/operational_series.json) covers only 3 benchmark tickers (`PLTR`, `TSM`, `NVDA`) and `operational_evidence.json` covers 11 tickers. Moreover, when a debt-free issuer stops tagging `LongTermDebt*` years after retiring debt (`PLTR`'s last XBRL debt tag dates to FY2021), `sec_company._select_debt` flags unaligned legacy tags as `PARTIAL`, blocking SEC-only DCF despite prose confirming zero debt. Transition fiscal years outside `330..380` days are also dropped.
+3. **20-F Foreign Issuer `us-gaap`/`USD` Hardcoding and SEC-Failover ADR Deadlock**: [growth_inputs.py](engine/growth_inputs.py), [operating_metrics.py](engine/operating_metrics.py), and `_sec_fallback` inspect only `us-gaap` `USD` facts, leaving `20-F` IFRS filers (`TSM`) without SEC TTM growth or XBRL strain signals. On the SEC-only failover path, `market_inputs.py` withholds `market_cap` when quote currency (`USD`) $\ne$ reporting currency (`TWD`), starving `_company_level_bridge` and failing closed with `SECURITY_UNIT_AMBIGUITY`. Meanwhile, `filing_reviewer.py` hits `NO_SOURCE` on foreign filers lacking 10-Qs (`TSM`) and certain `10-Q Item 2` layouts (`AMD`, `JPM`), and `8-K Exhibit 99` earnings call transcripts are not ingested.
 
 ### 9.3 Statistical Power and Econometric Sample Limitations
 
@@ -498,7 +498,7 @@ LLMs never compute numbers or alter axis verdicts:
 ### 9.5 Sandboxed AI Latency, Quota, and Verification Edge Cases
 
 1. **$23\times$ Daily Refresh Latency Inflation**: Production logs (`.cache/daily/refresh.log`) show deterministic refresh completes in **`80s`**, whereas enabling sequential free-tier LLM calls inflates runtime to **`1,846s` (`30.8 min`)**, capped by `daily_limit: 12` calls/day.
-2. **High Rejection Rates and `raw_fractions` False Positives**: Strict checking frequently drops 1–4 notes per filing or exhausts both retries (`CAT`). Converting `$321,982 thousand` into `$321.982 million` (`NET`) triggers a false-positive `raw_fractions` rejection due to 3 decimal places, and `card_qa` is enabled in [config/llm_models.json](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/config/llm_models.json) ahead of module implementation.
+2. **High Rejection Rates and `raw_fractions` False Positives**: Strict checking frequently drops 1–4 notes per filing or exhausts both retries (`CAT`). Converting `$321,982 thousand` into `$321.982 million` (`NET`) triggers a false-positive `raw_fractions` rejection due to 3 decimal places, and `card_qa` is enabled in [config/llm_models.json](config/llm_models.json) ahead of module implementation.
 3. **Existence vs Semantic Context**: Verbatim quote matching proves a 20-character substring exists in the 10-K, not that the model avoided quoting historical or competitor context out of scope.
 
 ### 9.6 Runtime and Distributed Scalability Limits
