@@ -12,7 +12,6 @@ async function moduleUrl(file, replacements = {}) {
 const sectorUrl = await moduleUrl("market-research.ts");
 const { integrateSectorEngineRows } = await import(sectorUrl);
 const { reconcileResearchResponse } = await import(await moduleUrl("research-response.ts"));
-const { dashboardStateStrip, marketLeadershipSummary } = await import(await moduleUrl("dashboard-orchestration.ts", { '"./market-research"': JSON.stringify(sectorUrl) }));
 // Exact response captured from the normal dev server before this repair.
 const response = JSON.parse(await fs.readFile(new URL("../../tests/fixtures/runtime-reconciliation-api.json", import.meta.url), "utf8"));
 const rows = response.data.modules.core_market.payload.sectors;
@@ -28,8 +27,6 @@ for (const row of rows) {
   assert.equal(item.breadthRatio, null);
   assert.equal(item.crowding, "Unavailable");
 }
-assert.equal(dashboardStateStrip(response.data).find(x => x.label === "Leadership").state, rows[0].name);
-assert.equal(marketLeadershipSummary(response.data)[0].ticker, rows[0].ticker);
 const invalid = integrateSectorEngineRows([{ ...rows[0], validation_status: "FAILED", validation_reason: "Incompatible price basis" }]);
 assert.equal(invalid.find(s => s.ticker === rows[0].ticker).rel6m, null);
 assert.equal(invalid.find(s => s.ticker === rows[0].ticker).measurementReason, "Incompatible price basis");

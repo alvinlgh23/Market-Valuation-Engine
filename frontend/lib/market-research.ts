@@ -390,12 +390,6 @@ export const sectors: SectorResearchObject[] = [
   }
 ];
 
-export function percent(value: number | null): string {
-  if (value == null || !Number.isFinite(value)) return "Unavailable";
-  const sign = value > 0 ? "+" : "";
-  return `${sign}${(value * 100).toFixed(1)}%`;
-}
-
 export type SectorEngineRow = { tier?: string; rank_in_tier?: number | null; rel_3m_vol_adj?: number | null; ticker?: string; name?: string; source?: string; validation_status?: string; validation_reason?: string; provider_diagnostic?: { provider_status?: string; source_status?: string }; rel_1m?: number | null; rel_3m?: number | null; rel_6m?: number | null; as_of?: string };
 
 function flowFields(flow?: SectorFlowRow) {
