@@ -38,7 +38,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 HISTORY = ROOT / "data" / "history"
 RESULT_PATH = ROOT / "data" / "signal_validation.json"
 HORIZONS = {"1M": ("rel_1m", 20), "3M": ("rel_3m", 62)}

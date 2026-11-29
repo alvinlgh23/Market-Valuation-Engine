@@ -11,7 +11,7 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "engine"))
 
 from company_economics import build_company_economics  # noqa: E402
 from company_economics_fixtures import benchmark_snapshot, benchmark_valuation_report  # noqa: E402

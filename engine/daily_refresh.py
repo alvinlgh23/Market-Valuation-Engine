@@ -27,7 +27,7 @@ import traceback
 from pathlib import Path
 from typing import Any, Callable
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 DAILY = ROOT / ".cache" / "daily"
 STATUS = DAILY / "status.json"
 LOG = DAILY / "refresh.log"
@@ -176,7 +176,7 @@ def start(today: dt.date | None = None, directory: Path = DAILY) -> dict[str, An
     with (directory / LOG.name).open("a") as log:
         log.write(f"\n--- {_now()} start\n")
         log.flush()
-        process = subprocess.Popen([sys.executable, "-B", str(ROOT / "daily_refresh.py"), "--run"], cwd=ROOT, stdout=log,
+        process = subprocess.Popen([sys.executable, "-B", str(ROOT / "engine" / "daily_refresh.py"), "--run"], cwd=ROOT, stdout=log,
                                    stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
     queued = {"state": "RUNNING", "pid": process.pid, "data_date": (today or dt.date.today()).isoformat(), "started_at": _now(),
               "total": None, "done": 0, "current": "starting", "errors": []}

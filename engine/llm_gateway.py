@@ -25,7 +25,7 @@ from typing import Any, Callable
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "config" / "llm_models.json"
 LOG_DIR = ROOT / ".cache" / "llm"
 # Owner 2026-11-27: review and explain may fall back too (e.g. to Qwen when Nemotron's free limit is reached). Every

@@ -18,7 +18,7 @@ from evidence_contracts import (
 )
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 CACHE_DIR = ROOT / ".cache" / "sec_company"
 USER_AGENT = os.environ.get("CHAINSTOX_SEC_USER_AGENT", "CHAINSTOX deterministic research contact@example.com")
 _FETCH_DIAGNOSTICS: dict[str, dict] = {}

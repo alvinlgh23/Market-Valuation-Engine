@@ -33,7 +33,7 @@ from urllib.request import Request, urlopen
 
 from company_economics_registry import ARCHETYPE_REGISTRY, CONSTRAINT_REGISTRY, Archetype
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 CANDIDATE_REGISTRY = ROOT / "data" / "operational_evidence_candidates.json"
 VERIFIED_REGISTRY = ROOT / "data" / "operational_evidence.json"
 GEMINI_CACHE_DIR = ROOT / ".cache" / "gemini_extractions"

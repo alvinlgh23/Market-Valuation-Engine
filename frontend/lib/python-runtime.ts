@@ -43,7 +43,8 @@ export function createPythonRuntime(run: Executor = execute as Executor) {
       if (!version || Number(version[1]) !== 3 || Number(version[2]) < 10) throw new PythonRuntimeError("UNSUPPORTED_PYTHON_VERSION", "Python 3.10 or newer is required.");
     }).catch(error => { checked.delete(executable); throw error; }));
     await checked.get(executable);
-    const { stdout } = await call(executable, args, timeout);
+    // The engines live in engine/; the working directory stays the repository root.
+    const { stdout } = await call(executable, ["-B", `engine/${script}`, ...args.slice(2)], timeout);
     try { return JSON.parse(stdout) as T; }
     catch { throw new PythonRuntimeError("INVALID_JSON", "Python returned invalid JSON."); }
   };

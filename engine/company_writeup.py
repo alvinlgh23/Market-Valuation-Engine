@@ -23,7 +23,7 @@ import ai_checks
 from filing_reviewer import card_digest, latest_mdna
 from llm_gateway import Gateway
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 WRITEUP_DIR = ROOT / ".cache" / "writeups"
 TEXT_PARTS = ("business", "price", "macro")
 BOUNDS = {"growth": (-0.20, 0.60), "margin": (0.0, 0.70), "discount_rate": (0.04, 0.20)}

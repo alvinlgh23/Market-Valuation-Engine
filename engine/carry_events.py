@@ -20,7 +20,7 @@ from typing import Any
 from environment import yen_carry_state
 from signal_history import SignalStore
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 RESULT_PATH = ROOT / "data" / "yen_carry_events.json"
 DROP, WINDOW, GAP, LOOKBACK = -0.05, 10, 20, 10
 

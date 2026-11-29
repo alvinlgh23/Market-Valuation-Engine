@@ -408,7 +408,7 @@ def volatility_scorecard_note(path=None) -> str | None:
     """Checklist 6.2: say so when high VIX has been followed by higher, not lower, SPY returns."""
     import json
     from pathlib import Path
-    path = path or Path(__file__).resolve().parent / "data" / "signal_validation.json"
+    path = path or Path(__file__).resolve().parents[1] / "data" / "signal_validation.json"
     try:
         macro = json.loads(Path(path).read_text()).get("macro", {})
     except (OSError, ValueError):
@@ -447,7 +447,7 @@ def track_record(signal: str | None, scorecard: dict[str, Any] | None) -> dict[s
 def load_scorecard(path=None) -> dict[str, Any] | None:
     import json
     from pathlib import Path
-    path = path or Path(__file__).resolve().parent / "data" / "signal_validation.json"
+    path = path or Path(__file__).resolve().parents[1] / "data" / "signal_validation.json"
     try:
         return json.loads(Path(path).read_text())
     except (OSError, ValueError):

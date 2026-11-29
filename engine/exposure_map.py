@@ -31,7 +31,7 @@ from typing import Any
 
 from company_economics_registry import Archetype
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 VALIDATION_PATH = ROOT / "data" / "exposure_validation.json"
 
 
