@@ -11,6 +11,7 @@ import { CompanyWorkspaces, type CompanyWorkspaceKind } from "./CompanyWorkspace
 import { ResearchLabel } from "./ResearchPrimitives";
 import { DownloadReportButton } from "../report/DownloadReportButton";
 import { JudgmentCard } from "./JudgmentCard";
+import { ThesisCheck } from "./ThesisFlow";
 import { OperationalResearch } from "./OperationalResearch";
 import { BottleneckCandidates, candidateBottlenecks, useLiveValuation, useOperating } from "./StoredProfileReads";
 
@@ -145,7 +146,7 @@ export function CompanyResearchPage({
         </header>
 
         <nav className="company-deeper company-mode-tabs" aria-label="Deeper research">
-          <button type="button" className={!workspace ? "active" : ""} onClick={closeWorkspace}>Overview</button>
+          <button type="button" className={!workspace ? "active" : ""} onClick={closeWorkspace}>Thesis check</button>
           <button type="button" className={workspace === "economics" ? "active" : ""} onClick={() => openWorkspace("economics")}>Economic map</button>
           <button type="button" className={workspace === "thesis" ? "active" : ""} onClick={() => openWorkspace("thesis")}>Market view</button>
           <button type="button" className={workspace === "financials" ? "active" : ""} onClick={() => openWorkspace("financials")}>Financials</button>
@@ -156,7 +157,9 @@ export function CompanyResearchPage({
 
         {!workspace ? (
           <>
-            <JudgmentCard key={company.ticker} ticker={company.ticker} />
+            {/* Thesis-check flow (owner-approved 2026-11-30): one top-to-bottom read, then the six readings, separate. */}
+            <ThesisCheck key={`flow-${company.ticker}`} ticker={company.ticker} />
+            <JudgmentCard key={company.ticker} ticker={company.ticker} inFlow />
 
             {/* Checklist 9.4: the stored research profile sits behind one toggle; the judgment card above is the live read. */}
             <details className="company-details">

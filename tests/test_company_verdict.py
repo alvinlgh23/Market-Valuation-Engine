@@ -173,6 +173,22 @@ def test_changes_are_measured_against_the_last_recorded_card(tmp_path):
     assert cv.record_verdict("NVDA", second, store, "2026-11-10") == 0  # append-only
 
 
+def test_reading_history_says_how_long_a_reading_has_held(tmp_path):
+    store = SignalStore(tmp_path)
+    cv.record_verdict("NVDA", {"flow": cv.axis("Neutral"), "macro": cv.axis("Headwind")}, store, "2026-11-10")
+    cv.record_verdict("NVDA", {"flow": cv.axis("Money flowing out"), "macro": cv.axis("Headwind")}, store, "2026-11-12")
+    cv.record_verdict("NVDA", {"flow": cv.axis("Money flowing out"), "macro": cv.axis("Headwind")}, store, "2026-11-13")
+    now = {"flow": cv.axis("Money flowing out"), "macro": cv.axis("Headwind"), "valuation": cv.axis("Fair value withheld")}
+    history = cv.reading_history("NVDA", now, store, "2026-11-20")
+    assert history["flow"] == {"since": "2026-11-12", "since_first_record": False, "last_checked": "2026-11-13",
+                               "previous": {"state": "Neutral", "last_shown": "2026-11-10", "origin": "COMPANY"}}
+    assert history["macro"]["since"] == "2026-11-10" and history["macro"]["since_first_record"] and history["macro"]["previous"] is None
+    # A reading no recorded card showed starts today; the last different one is the one before it.
+    assert history["valuation"] == {"since": "2026-11-20", "since_first_record": False, "last_checked": None, "previous": None}
+    changed = cv.reading_history("NVDA", {"flow": cv.axis("Money flowing in")}, store, "2026-11-20")["flow"]
+    assert changed["since"] == "2026-11-20" and changed["previous"]["state"] == "Money flowing out" and changed["previous"]["last_shown"] == "2026-11-13"
+
+
 def test_sector_mapping_prefers_engine_candidates():
     assert cv.sector_etf_for("NVDA", "Technology")[0] == "SMH"
     assert cv.sector_etf_for("ZZZZ", "Healthcare")[0] == "XLV"
