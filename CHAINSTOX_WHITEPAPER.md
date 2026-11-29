@@ -520,7 +520,7 @@ sequenceDiagram
 
 ### 8.3 Next.js 与 Python 子进程沙盒桥接及三级 SWR 缓存（[python-runtime.ts](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/frontend/lib/python-runtime.ts)）
 
-系统包含两套后端接口表面：一套是早期的独立 FastAPI 命令行包装层（[api/main.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/api/main.py)），另一套是当前生产前端实际依赖的高性能 **Next.js App Router 内置运行时桥接层**（[frontend/app/api/research/route.ts](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/frontend/app/api/research/route.ts) 与 [python-runtime.ts](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/frontend/lib/python-runtime.ts)）：
+系统只有一套后端接口：**Next.js App Router 内置运行时桥接层**（[frontend/app/api/research/route.ts](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/frontend/app/api/research/route.ts) 与 [python-runtime.ts](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/frontend/lib/python-runtime.ts)），由它直接调用 Python 引擎。早期独立的 FastAPI 命令行包装层（`api/main.py`）从未接入网站或部署镜像，已经移除：
 
 1. **白名单零 Shell 注入子进程沙盒**：Node.js 仅允许调用显式注册在白名单中的 Python 入口脚本（主要为统一门面 [research_system.py](file:///Users/alvinlim/Desktop/Startup-Insight-AI/Valuation-model/research_system.py)），通过 `execFile("python3", ["-B", scriptPath, ...args])` 直接传递参数数组（不经过 `/bin/sh` 解析，彻底免疫命令行注入），同时对股票代码执行严格正则白名单过滤。
 2. **基于文件时间戳的跨进程三级缓存与 `<10ms` 零 Python 直读路径**：
@@ -598,7 +598,7 @@ sequenceDiagram
 ### 9.6 运行时架构与水平扩展局限
 
 1. **缓存未命中时的冷启动进程开销**：当用户首次搜索不在本地观察池缓存中的陌生股票时，Next.js 必须同步拉起全新的 Python 解释器子进程，实时串行请求 Yahoo Finance 与 SEC EDGAR 接口并完成全套回归与估值，单次冷查询延迟可达数秒至数十秒（子进程超时上限设为 `180s ~ 900s`）；每次导出 PDF 亦需拉起独立的无头 Chromium 实例，内存与 CPU 开销较高。
-2. **单机本地文件系统状态耦合**：L1 缓存驻留在单个 Node.js 进程内存中，L2 缓存（`.cache/`）与历史账本（`data/history/*.jsonl`）均直接读写宿主机本地 POSIX 磁盘文件。这种架构在单机或专用虚拟机上极其轻快可靠，但**无法直接部署于无状态 Serverless 容器集群或多副本水平扩展环境**（多实例间内存失效通知不通、本地磁盘不共享且并发追加写 JSONL 无分布式锁），未来向多租户云端演进时需将状态层迁移至 PostgreSQL + Redis 对象存储架构，并统一目前分叉的 `api/main.py` 与 Next.js 内置 `/api/research` 两套接口层。
+2. **单机本地文件系统状态耦合**：L1 缓存驻留在单个 Node.js 进程内存中，L2 缓存（`.cache/`）与历史账本（`data/history/*.jsonl`）均直接读写宿主机本地 POSIX 磁盘文件。这种架构在单机或专用虚拟机上极其轻快可靠，但**无法直接部署于无状态 Serverless 容器集群或多副本水平扩展环境**（多实例间内存失效通知不通、本地磁盘不共享且并发追加写 JSONL 无分布式锁），未来向多租户云端演进时需将状态层迁移至 PostgreSQL + Redis 对象存储架构。
 
 ---
 

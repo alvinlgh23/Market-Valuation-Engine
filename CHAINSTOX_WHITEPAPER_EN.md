@@ -504,7 +504,7 @@ LLMs never compute numbers or alter axis verdicts:
 ### 9.6 Runtime and Distributed Scalability Limits
 
 1. **Cold Subprocess & Headless Browser Spawning**: Cache-miss ticker lookups spawn cold Python interpreters (`180s–900s` timeouts), and each PDF export launches headless Playwright Chromium.
-2. **Single-Host POSIX Filesystem Coupling**: Process-local Node L1 caches, local `.cache/` snapshots, append-only `data/history/*.jsonl` files without distributed locks, and split backend surfaces (`api/main.py` vs Next.js `/api/research`) preclude stateless multi-container horizontal scaling without migrating state to PostgreSQL and Redis.
+2. **Single-Host POSIX Filesystem Coupling**: Process-local Node L1 caches, local `.cache/` snapshots and append-only `data/history/*.jsonl` files without distributed locks preclude stateless multi-container horizontal scaling without migrating state to PostgreSQL and Redis.
 
 ---
 
