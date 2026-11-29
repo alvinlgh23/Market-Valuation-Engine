@@ -1,5 +1,5 @@
 import type { FinancialModel, Segment } from "../../lib/financial-model";
-import { arr, big, num, obj, pct, pick, str } from "../../lib/report-format";
+import { big, num, pct, pick, str } from "../../lib/report-format";
 
 // Financial tables shared by the downloadable research note and the Financials tab, so both always show the same
 // figures. Plain tables only; the caller adds the exhibit caption (note) or section heading (site).
@@ -83,8 +83,4 @@ export function SegmentTable({ segments }: { segments: Segment[] }) {
 export function segmentSource(segments: Segment[]) {
   const sources = Array.from(new Set(segments.map((s) => s.source).filter(Boolean)));
   return `Company disclosures${sources.length ? ` (${sources.slice(0, 2).join("; ")})` : ""}. Reported by the company; not every measure is an audited segment.`;
-}
-
-export function signalRows(m: FinancialModel) {
-  return arr(m.operating.signals).map(obj);
 }

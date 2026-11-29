@@ -280,7 +280,7 @@ def render_company_economics_report(profile, valuation=None) -> str:
     blocks.append(
         "Direct Evidence:\n\n" + "\n".join(direct_lines) + "\n\nIndirect Evidence:\n\n" +
         "\n".join(_lines_for_evidence(indirect)) +
-        f"\n\nObserved Relationship:\nAvailable financial and operating evidence informs the constraint, but its direction is "
+        "\n\nObserved Relationship:\nAvailable financial and operating evidence informs the constraint, but its direction is "
         + ("supported by direct operating KPIs." if has_direct_constraint else "not directly verified.")
     )
 

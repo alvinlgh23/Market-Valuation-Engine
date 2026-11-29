@@ -132,15 +132,3 @@ export function MacroStoryPage() {
     <ScenarioGate data={data} />
   </div>;
 }
-
-/** Today page: the story's step titles only, linking to the full chain. */
-export function StoryDigest() {
-  const data = useMarketStory();
-  const steps = data?.story?.steps ?? [];
-  return <section className="tdy-card tdy-story">
-    <header><h2>The market story</h2><Link href="/macro">Open</Link></header>
-    {!data ? <p className="tdy-empty">Reading the market…</p> : null}
-    {data && !steps.length ? <p className="tdy-empty">The market story is unavailable right now.</p> : null}
-    <ol>{steps.map((step) => <li key={step.id}><Criteria block criteria={{ rule: step.criteria?.rule ?? "", now: step.text, asOf: step.evidence.find((item) => item.as_of)?.as_of ?? null }}><span>{step.title}</span></Criteria><Tag tag={step.tag} /></li>)}</ol>
-  </section>;
-}

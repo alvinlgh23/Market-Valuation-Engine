@@ -107,10 +107,6 @@ export function getValuationReport(ticker: string): ValuationReport | null {
   return valuationReports[ticker.toUpperCase()] ?? null;
 }
 
-export function getValuationTickers() {
-  return Object.keys(valuationReports);
-}
-
 export function getValuationCompany(ticker: string): CompanyEconomicsPayload | null {
   return getCompanyResearchFixture(ticker);
 }
@@ -159,11 +155,4 @@ export function valuationState(report: ValuationReport) {
   if (Math.abs(price / base - 1) <= 0.05) return "Near Base";
   if (price <= bull) return "Within Base/Bull";
   return "Market Above Bull";
-}
-
-export function currentPricePosition(report: ValuationReport) {
-  if (!hasScenarios(report) || report.company.current_market_price == null) return 0;
-  const { bear, bull } = headlineFairValues(report);
-  const span = Math.max(Math.abs(bull - bear), 1);
-  return Math.max(-12, Math.min(112, ((report.company.current_market_price - bear) / span) * 100));
 }

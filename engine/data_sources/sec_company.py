@@ -142,10 +142,6 @@ def _fetch(url: str, cache_path: Path, max_age_days: int = 7) -> dict:
         raise
 
 
-def sec_fetch_diagnostics() -> dict[str, dict]:
-    return {key: dict(value) for key, value in _FETCH_DIAGNOSTICS.items()}
-
-
 def _company_record(ticker: str) -> dict:
     master = _fetch("https://www.sec.gov/files/company_tickers.json", CACHE_DIR / "company_tickers.json")
     symbol = ticker.upper()
@@ -212,10 +208,6 @@ def _annual_series(
         if end not in by_end or rank(row) > rank(by_end[end]):
             by_end[end] = row
     return [row for _, row in sorted(by_end.items(), reverse=True)[:5]]
-
-
-def _annual_values(facts: dict, concepts: tuple[str, ...], unit: str = "USD") -> list[float]:
-    return [float(row["val"]) for row in _annual_series(facts, concepts, unit)]
 
 
 def _latest_fy_fact(facts: dict, concepts: tuple[str, ...], unit: str = "USD") -> dict | None:

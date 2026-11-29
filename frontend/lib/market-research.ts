@@ -61,12 +61,6 @@ export interface SectorResearchObject {
   reportNotes: string[];
 }
 
-export const rotationAxis = {
-  x: "6M relative strength vs SPY",
-  y: "Crowding / extension state",
-  reason: "The backend sector engine ranks sectors with 1M/3M/6M relative strength and breakout strength, while sector positioning separates breadth, momentum structure, PE expansion, and crowding risk. The map therefore uses 6M relative strength for leadership and a categorical crowding band for positioning risk."
-};
-
 export const sectors: SectorResearchObject[] = [
   {
     slug: "semiconductors",
@@ -395,17 +389,6 @@ export const sectors: SectorResearchObject[] = [
     reportNotes: ["CLI equivalent: python model.py theme utilities"]
   }
 ];
-
-export function sectorBySlug(slug?: string | null): SectorResearchObject {
-  const normalized = (slug || "technology").toLowerCase().replaceAll("_", "-");
-  return sectors.find((sector) => sector.slug === normalized || sector.name.toLowerCase() === normalized || sector.ticker.toLowerCase() === normalized) ?? sectors[0];
-}
-
-export function percent(value: number | null): string {
-  if (value == null || !Number.isFinite(value)) return "Unavailable";
-  const sign = value > 0 ? "+" : "";
-  return `${sign}${(value * 100).toFixed(1)}%`;
-}
 
 export type SectorEngineRow = { tier?: string; rank_in_tier?: number | null; rel_3m_vol_adj?: number | null; ticker?: string; name?: string; source?: string; validation_status?: string; validation_reason?: string; provider_diagnostic?: { provider_status?: string; source_status?: string }; rel_1m?: number | null; rel_3m?: number | null; rel_6m?: number | null; as_of?: string };
 

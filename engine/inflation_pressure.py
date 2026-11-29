@@ -4,7 +4,6 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 import csv
 import io
-import json
 import os
 from pathlib import Path
 import time
@@ -164,10 +163,6 @@ def collect_inflation_data():
             except Exception as exc:
                 results[key] = {"retrieval_status": "RETRIEVAL_FAILED", "http_status": None, "payload": None, "rows": [], "error": f"{type(exc).__name__}: {exc}", "parse_error": None, "cache_timestamp": None, "endpoint": REGISTRY[key].endpoint, "metadata": {}}
     return results
-
-
-def latest_valid_observation(rows):
-    return rows[-1] if rows else (None, None)
 
 
 def _month_key(date):
@@ -427,19 +422,6 @@ def classify_horizons(metrics, states):
     medium = "Mixed / Two-sided" if medium_offsets else near
     reason = "Near-term official shelter, services, and producer-pipeline momentum lean upward; over 3–6 months, easing wages, contained market rents, and falling spot energy offset that pressure."
     return {"near_term": near, "medium_term": medium, "reason": reason}
-
-
-def classify_pressure(states):
-    usable = [value for value in states.values() if value not in {"INSUFFICIENT EVIDENCE", "Limited evidence"}]
-    if len(usable) < 3:
-        return "Mixed / Two-sided"
-    rising = sum(value == "Rising" for value in usable)
-    easing = sum(value == "Easing" for value in usable)
-    if rising >= 2:
-        return "Reaccelerating"
-    if easing >= 3 and not rising:
-        return "Easing"
-    return "Sticky" if any(value == "Sticky / mixed" for value in usable) else "Mixed / Two-sided"
 
 
 def classify_fed_sensitivity(pressure, metrics, states):

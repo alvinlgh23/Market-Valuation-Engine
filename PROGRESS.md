@@ -1,7 +1,7 @@
 # CHAINSTOX 进度记录
 
 > 每完成一步就更新这个文件（和改动放在同一个提交里）：先改「当前状态」，再在「进度日志」最上面加一条。
-> 详细的改法、理由和每条清单的结果写在 [CHAINSTOX_OPUS_HANDOFF.md](CHAINSTOX_OPUS_HANDOFF.md)；这里只记进度。
+> 详细的改法、理由和每条清单的结果写在 [CHAINSTOX_OPUS_HANDOFF.md](docs/archive/CHAINSTOX_OPUS_HANDOFF.md)；这里只记进度。
 
 ## 当前状态（2026-11-24）
 

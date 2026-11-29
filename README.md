@@ -47,12 +47,12 @@ Visitors can open any US-listed company. New companies are built on demand, and 
 engine/        Python research engines (valuation, attribution, macro, sectors, verdicts, daily refresh)
 engine/data_sources/  adapters for SEC, FRED, market history, Atlanta Fed and more
 frontend/      Next.js 16 + React 18 site; calls the engines through a restricted Python runner
-api/           older FastAPI wrapper around the CLI
 data/          reference data, signal history (data/history/*.csv) and the watchlist
 config/        AI model roles (all off until a model is chosen)
 deploy/        Docker hosting: Mac mini + Cloudflare Tunnel (deploy/local) and Oracle Cloud
 tests/         Python tests
 scripts/       helper scripts (Compass data seeding, fixture export)
+docs/archive/  older notes kept for reference
 Centralbank-Compass/, KOSPI/, NEER/   nested engine repositories
 ```
 
@@ -111,7 +111,7 @@ See [deploy/local/LOCAL.md](deploy/local/LOCAL.md). The Oracle Cloud setup is in
 ## Project notes
 
 - [PROGRESS.md](PROGRESS.md): current status and progress log (Chinese).
-- [CHAINSTOX_OPUS_HANDOFF.md](CHAINSTOX_OPUS_HANDOFF.md): the change checklist and the reasoning behind each item.
+- [docs/archive/CHAINSTOX_OPUS_HANDOFF.md](docs/archive/CHAINSTOX_OPUS_HANDOFF.md): the change checklist and the reasoning behind each item.
 - [CHAINSTOX_AI_MODELS_PLAN.md](CHAINSTOX_AI_MODELS_PLAN.md): how the AI roles are split.
 - [CHAINSTOX_VALUATION_METHOD_GOVERNANCE.md](CHAINSTOX_VALUATION_METHOD_GOVERNANCE.md): where each valuation assumption comes from.
-- [documentation.md](documentation.md) and [changelog.md](changelog.md): the older full reference and history.
+- [docs/archive/documentation.md](docs/archive/documentation.md) and [docs/archive/changelog.md](docs/archive/changelog.md): the older full reference and history.

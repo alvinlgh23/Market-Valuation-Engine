@@ -134,16 +134,6 @@ def classify_market_return(ret20):
     return "Stable / constructive"
 
 
-def classify_relative(value, positive="Relative strength improving", neutral="Stable", negative="Weakening"):
-    if value is None:
-        return "Unavailable"
-    if value >= 0.02:
-        return positive
-    if value >= -0.02:
-        return neutral
-    return negative
-
-
 def classify_momentum_rel(value):
     if value is None:
         return "Unavailable"
@@ -474,7 +464,7 @@ def analyze_risk_regime(data, lookbacks=None):
         },
         "semiconductors": {
             "label": classify_momentum_rel((metric(data.get('SMH'), key) or metric(data.get('SOXX'), key)) - spy20 if is_number(spy20) and is_number(metric(data.get('SMH'), key) or metric(data.get('SOXX'), key)) else None),
-            "detail": f"SMH/SOXX relative weakness proxy vs market",
+            "detail": "SMH/SOXX relative weakness proxy vs market",
         },
         "defensives": {
             "label": classify_defensives(defensive_avg, defensive_rel),

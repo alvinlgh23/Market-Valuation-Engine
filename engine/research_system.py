@@ -23,7 +23,6 @@ from sector_flow import all_sector_flow
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE_DIR = ROOT / ".cache" / "research"
-FRONTEND_FIXTURE = ROOT / "frontend" / "lib" / "fixtures" / "research-system.json"
 ENGINE_PYTHON = os.environ.get("CHAINSTOX_PYTHON_EXECUTABLE") or os.environ.get("CHAINSTOX_ENGINE_PYTHON") or sys.executable
 
 
@@ -170,8 +169,6 @@ def subprocess_json(command: list[str], cwd: Path, timeout: int = 120) -> Any:
     if not starts:
         raise RuntimeError("Engine returned no JSON payload.")
     return json.loads(output[min(starts):])
-
-
 
 
 def build_kospi() -> dict[str, Any]:

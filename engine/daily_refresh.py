@@ -31,8 +31,6 @@ ROOT = Path(__file__).resolve().parents[1]
 DAILY = ROOT / ".cache" / "daily"
 STATUS = DAILY / "status.json"
 LOG = DAILY / "refresh.log"
-PRECOMPUTED = ("drivers", "events", "fx")
-STALE_RUN_SECONDS = 60 * 60          # a RUNNING status older than this with a dead process is treated as failed
 
 
 def _now() -> str:

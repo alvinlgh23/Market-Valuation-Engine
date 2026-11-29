@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from company_economics import BusinessModelClassifier, CompanySnapshot, ConstraintType
+from company_economics import BusinessModelClassifier, ConstraintType
 from company_economics_fixtures import BENCHMARK_SNAPSHOTS, benchmark_snapshot
 from company_economics_overrides import COMPANY_ECONOMICS_OVERRIDES
 from company_economics_registry import Archetype

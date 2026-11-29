@@ -261,7 +261,6 @@ def plain_withheld_reason(report: dict[str, Any]) -> str | None:
 
 
 LOWER_CONFIDENCE = {"HIGH": "MODERATE", "MODERATE": "LOW", "LOW": "LOW"}
-BASE_LABEL = {"operating_profit": "operating-profit base", "cash_flow_statement": "cash-flow-statement base"}
 
 
 def _range_text(low: float | None, high: float | None, fmt) -> str:

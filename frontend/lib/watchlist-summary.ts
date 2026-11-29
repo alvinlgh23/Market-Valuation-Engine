@@ -35,14 +35,6 @@ export function loadWatchlistSummary(): Promise<SummaryRow[]> {
   return shared;
 }
 
-// Checklist 18.11: one set of card axes, in one order, with one set of names, on Today and the watchlist.
-export const CARD_AXES: ReadonlyArray<readonly [string, string]> = [["flow", "Money flow"], ["crowding", "Crowding"], ["macro", "Macro"], ["expectations", "Estimates"], ["fundamentals", "Fundamentals"], ["valuation", "Valuation"]];
-
-/** Checklist 18.16: the short cell label, with the stretch above the ceiling when it is known. */
-export function cellLabel(short: string, axis: string, row: { price_to_max_case?: number | null }) {
-  return axis === "valuation" && short === "Beyond model" && typeof row.price_to_max_case === "number" ? `Beyond model · ${row.price_to_max_case.toFixed(1)}x` : short;
-}
-
 /** After the list changes, the next read fetches it again (summary, drivers and events). */
 export function resetWatchlistLoaders() {
   shared = null;

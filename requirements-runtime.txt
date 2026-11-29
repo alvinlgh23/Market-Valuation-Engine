@@ -1,5 +1,4 @@
 # Python packages the site's engines import (public launch, 2026-11-27). Pinned to the versions tested locally.
-# requirements.txt is the older FastAPI backend's list and is left unchanged.
 yfinance==1.3.0
 pandas==2.3.3
 numpy==2.4.4

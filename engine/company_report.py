@@ -188,50 +188,6 @@ def fcf_comparison(quarterly, annual):
     return _comparison_from_values(values(quarterly), values(annual))
 
 
-def latest_and_prior_annual(frame, row_name):
-    values = row_values(frame, row_name)
-    if len(values) >= 2:
-        current = values[0]
-        prior = values[1]
-        growth = current / prior - 1 if prior != 0 else None
-        return current, prior, growth
-    if len(values) == 1:
-        return values[0], None, None
-    return None, None, None
-
-
-def margin_ttm(income, income_row):
-    revenue_current, revenue_prior, _ = ttm_and_prior(income, "Total Revenue")
-    income_current, income_prior, _ = ttm_and_prior(income, income_row)
-    current_margin = income_current / revenue_current if is_number(income_current) and is_number(revenue_current) and revenue_current != 0 else None
-    prior_margin = income_prior / revenue_prior if is_number(income_prior) and is_number(revenue_prior) and revenue_prior != 0 else None
-    change = current_margin - prior_margin if is_number(current_margin) and is_number(prior_margin) else None
-    return current_margin, prior_margin, change
-
-
-def operating_margin_detail(income):
-    if income is None or income.empty:
-        return None, None, None, None
-    for row in ["Operating Income", "Pretax Income", "Net Income"]:
-        if row in income.index:
-            current, prior, change = margin_ttm(income, row)
-            return row, current, prior, change
-    return None, None, None, None
-
-
-def annual_margin_detail(income):
-    if income is None or income.empty:
-        return None, None, None, None
-    for row in ["Operating Income", "Pretax Income", "Net Income"]:
-        if row in income.index:
-            revenue_current, revenue_prior, _ = latest_and_prior_annual(income, "Total Revenue")
-            income_current, income_prior, _ = latest_and_prior_annual(income, row)
-            current = income_current / revenue_current if is_number(income_current) and is_number(revenue_current) and revenue_current != 0 else None
-            prior = income_prior / revenue_prior if is_number(income_prior) and is_number(revenue_prior) and revenue_prior != 0 else None
-            return row, current, prior, current - prior if is_number(current) and is_number(prior) else None
-    return None, None, None, None
-
-
 def fcf_ttm(cashflow):
     if cashflow is None or cashflow.empty:
         return None, None, None
@@ -244,20 +200,6 @@ def fcf_ttm(cashflow):
         prior = operating_prior + capex_prior if is_number(operating_prior) and is_number(capex_prior) else None
         growth = current / prior - 1 if is_number(prior) and prior != 0 else None
         return current, prior, growth
-    return None, None, None
-
-
-def fcf_annual(cashflow):
-    if cashflow is None or cashflow.empty:
-        return None, None, None
-    if "Free Cash Flow" in cashflow.index:
-        return latest_and_prior_annual(cashflow, "Free Cash Flow")
-    operating_current, operating_prior, _ = latest_and_prior_annual(cashflow, "Operating Cash Flow")
-    capex_current, capex_prior, _ = latest_and_prior_annual(cashflow, "Capital Expenditure")
-    if is_number(operating_current) and is_number(capex_current):
-        current = operating_current + capex_current
-        prior = operating_prior + capex_prior if is_number(operating_prior) and is_number(capex_prior) else None
-        return current, prior, current / prior - 1 if is_number(prior) and prior != 0 else None
     return None, None, None
 
 
@@ -471,12 +413,6 @@ def positioning_phase(six_month, dist_200, momentum_heat=None):
     return "Selective confirmation / repair phase"
 
 
-def article_for(text):
-    if not text:
-        return "a"
-    return "an" if text[0].lower() in "aeiou" else "a"
-
-
 def narrative_support(narrative, revenue_growth, margin_change, fcf, rel_strength, pe_change):
     supporting = []
     against = []
@@ -593,7 +529,6 @@ def print_company_intelligence_report(requested_ticker, resolved_ticker=None, na
     ev_ebitda = safe(info, "enterpriseToEbitda")
     market_cap = safe(info, "marketCap")
     fcf_yield = fcf_current / market_cap if is_number(fcf_current) and is_number(market_cap) and market_cap != 0 else None
-    prior_forward_pe = None
     pe_change = None
     pe_history_available = False
     ebitda = safe(info, "ebitda")
