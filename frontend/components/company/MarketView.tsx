@@ -20,6 +20,7 @@ function pct(v: number | null, digits = 0, signed = true) {
   if (r === 0) return `0%`;
   return `${r < 0 ? "−" : signed ? "+" : ""}${Math.abs(r).toFixed(digits)}%`;
 }
+const AGREEMENT_WORDS: Record<string, string> = { OPPOSED: "Price and business disagree", LEANS_OPPOSED: "Leans against the business", LEANS_ALIGNED: "Leans with the business", ALIGNED: "Price and business agree", OUTSIDE: "Moved with outside forces" };
 const PARTS = [["macro", "Macro"], ["market", "Market"], ["sector", "Sector"], ["company", "Company"]] as const;
 
 function Block({ n, title, aside, children }: { n: number; title: string; aside?: ReactNode; children: ReactNode }) {
@@ -88,12 +89,14 @@ export function MarketView({ card }: { card: Json | null }) {
   const today = new Date().toISOString().slice(0, 10);
   const nextEarnings = str(obj(card.next_catalysts).earnings);
   const lastEarnings = str(obj(card.next_catalysts).last_earnings);
+  // Thesis-check flow (2026-11-30): this line used to read as the opposite of the overview's price-against-business label.
+  const agreement = AGREEMENT_WORDS[str(obj(card.conclusion).agreement) ?? ""] ?? null;
 
   return <div className="mv">
     {tensions.length ? <section className="mv-tension" aria-label="Where the market and the business pull apart">
       <span>WHERE THE MARKET AND THE BUSINESS PULL APART</span>
       {tensions.map((t) => <p key={t}><i aria-hidden>!</i>{t}</p>)}
-    </section> : <p className="mv-calm">No tension flagged between estimates, sector money flow and the price.</p>}
+    </section> : <p className="mv-calm">No tension flagged between analysts&apos; estimates and sector money flow.{agreement ? ` Price against the business, read on the company overview: ${agreement.toLowerCase()}.` : ""}</p>}
 
     <Block n={1} title="What moved the price" aside={<PriceDriversLegend />}>
       <div className="mv-windows">

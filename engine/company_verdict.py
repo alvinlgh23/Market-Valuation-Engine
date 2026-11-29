@@ -691,6 +691,35 @@ def changes_since_last(ticker: str, axes: dict[str, dict[str, Any]], store: Sign
     return output
 
 
+def reading_history(ticker: str, axes: dict[str, dict[str, Any]], store: SignalStore, today: str) -> dict[str, dict[str, Any]]:
+    """Owner-approved thesis-check flow (2026-11-30): for each axis, how long today's reading has held and what it was before.
+
+    `since`: first day of the unbroken run of recorded cards that showed today's reading (today if no recorded card did).
+    `since_first_record`: that run starts at the first card on record, so "since" may be older than it can show.
+    `last_checked`: the most recent recorded card before today. `previous`: the last different reading, the day it was
+    last shown, and whether the company or the rules changed between them (change_origin). Read from the stored
+    cards only; nothing is scored or combined.
+    """
+    return {key: label_run(store.rows(f"verdict.{ticker}.{key}"), value["state"], today, VERDICT_SOURCE) for key, value in axes.items()}
+
+
+def label_run(rows: list[dict[str, Any]], current: str, today: str, current_source: str) -> dict[str, Any]:
+    """How long `current` has been the recorded label of one signal, and the label before it (see reading_history)."""
+    prior = [row for row in rows if row["observation_date"] < today and row["label"]]
+    run = len(prior)
+    while run > 0 and prior[run - 1]["label"] == current:
+        run -= 1
+    before = prior[run - 1] if run > 0 else None
+    return {
+        "since": prior[run]["observation_date"] if run < len(prior) else today,
+        "since_first_record": run == 0 and bool(prior),
+        "last_checked": prior[-1]["observation_date"] if prior else None,
+        "previous": {"state": before["label"], "last_shown": before["observation_date"],
+                     "origin": change_origin(before.get("source"), (prior[run] if run < len(prior) else {}).get("source") or current_source)}
+                    if before else None,
+    }
+
+
 def record_verdict(ticker: str, axes: dict[str, dict[str, Any]], store: SignalStore, today: str) -> int:
     # Checklist 18.16: the valuation row also stores how far above the model's ceiling the price is.
     def value_of(key: str, axis_value: dict[str, Any]) -> float | None:
@@ -907,6 +936,7 @@ def build_card(ticker: str, environment: dict[str, Any], core: dict[str, Any], s
         },
         "contradictions": contradictions(axes, environment, exposed),
         "changes": changes_since_last(ticker, axes, store, today.isoformat()),
+        "history": reading_history(ticker, axes, store, today.isoformat()),
         "falsification": falsification(economics),
         "next_catalysts": next_catalysts(expectations.get("next_earnings_date"), fomc, today),
         "families": {family: sorted(key for key, value in axes.items() if family in value["families"]) for family in FAMILIES},
@@ -917,6 +947,8 @@ def build_card(ticker: str, environment: dict[str, Any], core: dict[str, Any], s
         "errors": errors,
         "disclaimer": "Research map, not a recommendation. Axes are shown separately and never combined into a score.",
     }
+    # The price reading's own run, from the attribution rows recorded with each card (kind: noise / watch / company ...).
+    card["history"]["price_reading"] = label_run(store.rows(f"attribution.{ticker}.3m"), card["price_reading"]["kind"], today.isoformat(), "price_attribution")
     link_macro_axis_to_drivers(card)
     card["conclusion"] = company_conclusion(card)
     # AI model plan, phase B: inputs the what-if formula needs, so a model's scenario can be valued later without refetching.

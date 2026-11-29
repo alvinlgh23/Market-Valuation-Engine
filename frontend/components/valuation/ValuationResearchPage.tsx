@@ -242,12 +242,12 @@ function EconomicsModelMarket({ report, company }: { report: ValuationReport; co
     { label: "Dilution", observed: observedDilution(report.historical_base.diluted_share_history), observedPeriod: dilutionPeriod(report.historical_base.diluted_share_history), model: assumption(report, "annual_dilution")?.value, modelPeriod: "Annual through forecast", implied: reverse.annual_dilution || (reverse.fixed_assumptions as Record<string, unknown> | undefined)?.annual_dilution, impliedPeriod: "Fixed in reverse DCF" }
   ];
   return <section className="valuation-triad">
-    <header><span>Economics / model / market</span><h2>Observed economics vs model assumptions vs market-implied expectations</h2><p>Read-only comparison. Use the Interactive Sandbox above to test custom assumptions.</p></header>
+    <header><span>Economics / model / market</span><h2>Observed economics vs model assumptions vs market-implied expectations</h2><p>Read-only comparison. Review compares the model&apos;s own assumption with the raw observed figure (for growth, the last 12 months). It does not say whether the price is in line: the company page reads that against analysts&apos; and past growth faded over five years.</p></header>
     <div className="valuation-triad-table"><header><span>Dimension</span><span>Observed</span><span>Model</span><span>Market-implied</span><span>Review</span></header>{rows.map((row) => {
       const observed = typeof row.observed === "number" ? row.observed : null;
       const model = typeof row.model === "number" ? row.model : null;
       const implied = typeof row.implied === "number" ? row.implied : null;
-      const review = observed == null || model == null ? "Not enough data" : Math.abs(observed - model) < 0.03 ? "Supported" : observed > model ? "Model Conservative" : "Model Aggressive";
+      const review = observed == null || model == null ? "Not enough data" : Math.abs(observed - model) < 0.03 ? "Model matches observed" : observed > model ? "Model below observed" : "Model above observed";
       const scale = Math.max(Math.abs(observed || 0), Math.abs(model || 0), Math.abs(implied || 0), 0.01);
       return <article key={row.label}><strong>{row.label}</strong><div><b style={{ width: `${Math.max(4, Math.abs((observed || 0) / scale) * 100)}%` }} />{pct(observed)}<small>{row.observedPeriod}</small></div><div><b style={{ width: `${Math.max(4, Math.abs((model || 0) / scale) * 100)}%` }} />{pct(model)}<small>{row.modelPeriod}</small></div><div><b style={{ width: `${Math.max(4, Math.abs((implied || 0) / scale) * 100)}%` }} />{pct(implied)}<small>{row.impliedPeriod}</small></div><ValueBadge value={review} /></article>;
     })}</div>

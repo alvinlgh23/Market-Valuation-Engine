@@ -50,7 +50,7 @@ function companyChain(m: FinancialModel): EngineChain {
     ];
     steps.push({
       key: "driver", title: "What drives sales",
-      value: lead && latest ? `${lead.name} ${pct(lead.growth, 0, true)}` : `Sales ${pct(salesGrowth, 0, true)}`,
+      value: lead && latest ? `${lead.name} ${pct(lead.growth, 0, true)}` : `Sales ${pct(salesGrowth, 0, true)} (latest year)`,
       sub: qYoy != null ? `Latest quarter ${pct(qYoy, 0, true)} y/y` : null,
       sentence: parts.filter(Boolean).join(" "),
       tone: signTone(qYoy ?? salesGrowth, 0.02),
@@ -88,7 +88,7 @@ function companyChain(m: FinancialModel): EngineChain {
   if (marginNow != null) {
     steps.push({
       key: "profit", title: "Profit",
-      value: `Operating margin ${pct(marginNow, 0)}`,
+      value: `Operating margin ${pct(marginNow, 0)} (latest year)`,
       sub: qMargin != null ? `Latest quarter ${points(qMargin)} y/y` : marginYear != null ? `${points(marginYear)} on the year` : null,
       sentence: [
         `Operating margin was ${pct(marginNow, 1)} in the latest year${marginPrev != null ? `, against ${pct(marginPrev, 1)} the year before` : ""}.`,
@@ -109,7 +109,7 @@ function companyChain(m: FinancialModel): EngineChain {
   if (fcf[0] != null) {
     steps.push({
       key: "cash", title: "Cash",
-      value: `Free cash flow ${big(fcf[0], currency)}`,
+      value: `Free cash flow ${big(fcf[0], currency)} (latest year)`,
       sub: fcfMargin != null ? `${pct(fcfMargin, 0)} of sales` : null,
       sentence: [
         `After ${big(capex[0] != null ? Math.abs(capex[0]) : null, currency)} of capital spending, the company kept ${big(fcf[0], currency)} of free cash flow in the latest year${fcfMargin != null ? `, ${pct(fcfMargin, 1)} of sales` : ""}.`,

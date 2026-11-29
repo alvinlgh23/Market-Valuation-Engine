@@ -52,7 +52,7 @@ const STATE_HELP: Record<string, string> = {
 function companyContext(ticker: string) {
   const root = `/company/${ticker}`;
   return [
-    ["Overview", root],
+    ["Thesis check", root],
     ["Economics", `${root}?view=economics`],
     ["Market view", `${root}?view=positioning`],
     ["Financials", `${root}?view=financials`],

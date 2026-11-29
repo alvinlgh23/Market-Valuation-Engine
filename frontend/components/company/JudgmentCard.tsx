@@ -10,7 +10,7 @@ import { GapBar } from "../ui/GapBar";
 import { factHeadline, gapFromCard } from "../../lib/headline";
 
 type Axis = { state: string; direction: string | null; confidence: string; evidence: string[]; missing: string[]; families: string[]; detail: Record<string, unknown>; driver_note?: string };
-type Card = {
+export type Card = {
   ticker: string; name: string; archetype: string; sector_etf: string | null; generated_on: string;
   axes: Record<string, Axis>;
   horizons: Record<string, { window: string; context?: string; axes: string[] }>;
@@ -18,9 +18,12 @@ type Card = {
   next_catalysts: { earnings: string | null; last_earnings?: string | null; fomc: string | null };
   disclaimer: string;
   attribution?: Attribution; price_reading?: PriceReading;
+  history?: Record<string, ReadingRun>;
 };
+// Thesis-check flow (owner-approved 2026-11-30): how long each reading has held, from the recorded cards (engine reading_history).
+export type ReadingRun = { since: string; since_first_record: boolean; last_checked: string | null; previous: { state: string; last_shown: string; origin: string } | null };
 
-const AXIS_LABEL: Record<string, string> = { macro: "Macro", flow: "Money flow", valuation: "Valuation", crowding: "Crowding", expectations: "Expectations", fundamentals: "Fundamentals" };
+export const AXIS_LABEL: Record<string, string> = { macro: "Macro", flow: "Money flow", valuation: "Valuation", crowding: "Crowding", expectations: "Expectations", fundamentals: "Fundamentals" };
 const HORIZON_LABEL: Record<string, string> = { tactical: "1–3 months", cyclical: "6–12 months", structural: "3–5 years" };
 const ETF_NAME: Record<string, string> = {
   XLK: "Technology (XLK)", XLC: "Communication (XLC)", XLY: "Discretionary (XLY)", XLP: "Staples (XLP)",
@@ -179,7 +182,7 @@ function AxisTile({ name, axis }: { name: string; axis: Axis }) {
 }
 
 /** Bear / base / bull with today's price, clamping extreme outliers (e.g. TSLA) so labels never collide. */
-function ValueRange({ card }: { card: Card }) {
+export function ValueRange({ card }: { card: Card }) {
   const detail = card.axes.valuation?.detail ?? {};
   const fair = obj(detail.fair_value);
   const price = num(detail.price);
@@ -283,7 +286,7 @@ function AiReading({ ai, currency }: { ai?: AiBlock | null; currency?: string })
   </section>;
 }
 
-const AGREE: Record<string, { label: string; tone: string }> = {
+export const AGREE: Record<string, { label: string; tone: string }> = {
   OPPOSED: { label: "Price and business disagree", tone: "opposed" }, LEANS_OPPOSED: { label: "Leans against business", tone: "leans" },
   ALIGNED: { label: "Price and business agree", tone: "aligned" }, LEANS_ALIGNED: { label: "Leans with business", tone: "aligned" },
   OUTSIDE: { label: "Moved with outside forces", tone: "outside" }, UNCLEAR: { label: "No clear reading", tone: "unclear" },
@@ -300,7 +303,7 @@ function shortDate(day: string | undefined) {
 }
 
 /** Design system v2 hero: one plain-fact headline, the agreement, three big numbers and the gap bar. */
-function CompanyHero({ card }: { card: Card }) {
+export function CompanyHero({ card }: { card: Card }) {
   const conclusion = (card.conclusion ?? {}) as { agreement?: string; short?: { business?: string | null } | null };
   const w3 = card.attribution?.windows?.["3M"];
   const since = card.attribution?.recent_move?.since_window_end ?? null;
@@ -324,11 +327,13 @@ function CompanyHero({ card }: { card: Card }) {
   </section>;
 }
 
-export function JudgmentCard({ ticker }: { ticker: string }) {
-  return <JudgmentCardBody key={ticker} ticker={ticker} />;
+/** In the thesis-check flow the hero and the price split sit in the flow above, so the card shows only its own readings. */
+export function JudgmentCard({ ticker, inFlow = false }: { ticker: string; inFlow?: boolean }) {
+  return <JudgmentCardBody key={ticker} ticker={ticker} inFlow={inFlow} />;
 }
 
-function JudgmentCardBody({ ticker }: { ticker: string }) {
+/** The saved card at once, then the live one; shared by the judgment card and the thesis-check flow. */
+export function useJudgmentCard(ticker: string) {
   const [card, setCard] = useState<Card | null>(null);
   const [refreshing, setRefreshing] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -349,13 +354,17 @@ function JudgmentCardBody({ ticker }: { ticker: string }) {
     });
     return () => { active = false; };
   }, [ticker]);
+  return { card, refreshing, error };
+}
 
+function JudgmentCardBody({ ticker, inFlow }: { ticker: string; inFlow: boolean }) {
+  const { card, refreshing, error } = useJudgmentCard(ticker);
   if (error && !card) return <section className="judgment-card judgment-card-empty" aria-label="Judgment card"><p>Judgment card unavailable: {error}</p></section>;
   if (!card) return <section className="judgment-card judgment-card-empty" aria-label="Judgment card" aria-busy="true"><div className="jc-skeleton" /><p>Building the judgment card from live company data…</p></section>;
   const earnings = card.next_catalysts.earnings ?? (card.next_catalysts.last_earnings ? `not yet set (last ${card.next_catalysts.last_earnings})` : "—");
   const hasHeadlineNumbers = num(card.axes.valuation?.detail?.price) != null;
 
-  return <section className="judgment-card" aria-label="Judgment card">
+  return <section className="judgment-card" id="judgment-card" aria-label="Judgment card">
     <div className="jc-top">
       <span className="jc-type">
         {words(card.archetype)}{card.sector_etf ? ` · ${sectorDisplay(card.sector_etf)}` : ""}
@@ -363,17 +372,17 @@ function JudgmentCardBody({ ticker }: { ticker: string }) {
       </span>
       <Legend />
     </div>
-    <CompanyHero card={card} />
+    {inFlow ? <h2 className="jc-six-title">Six readings, kept separate <small>never combined into a score</small></h2> : <CompanyHero card={card} />}
     <details className="jc-fold"><summary>The full reading <small>fixed rules</small></summary>
       <DataConclusion conclusion={card.conclusion as Conclusion | undefined} record={card.valuation_record as ValuationRecord | null | undefined} />
     </details>
     {card.ai ? <details className="jc-fold"><summary>AI write-up <small>not counted in any reading</small></summary>
       <AiReading ai={card.ai as AiBlock | null | undefined} currency={typeof card.axes.valuation?.detail?.currency === "string" ? card.axes.valuation.detail.currency : undefined} />
     </details> : null}
-    <details className="jc-fold"><summary>What moved the price <small>macro, market, sector, company</small></summary>
+    {inFlow ? null : <details className="jc-fold"><summary>What moved the price <small>macro, market, sector, company</small></summary>
       <PriceDriversPanel attribution={card.attribution} reading={card.price_reading} lastEarnings={card.next_catalysts.last_earnings} />
-    </details>
-    {hasHeadlineNumbers || !refreshing ? (
+    </details>}
+    {!inFlow && (hasHeadlineNumbers || !refreshing) ? (
       <div className="jc-headline">
         <NumberStrip card={card} />
         <ValueRange card={card} />
