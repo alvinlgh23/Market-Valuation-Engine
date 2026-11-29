@@ -8,8 +8,7 @@ does not mutate valuation inputs.
 from __future__ import annotations
 
 import datetime as dt
-import math
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
 from enum import Enum
 from typing import Any
 
@@ -114,14 +113,6 @@ class CausalStatus(str, Enum):
     CAUSALLY_VALIDATED = "CAUSALLY_VALIDATED"
 
 
-def _iso(value: dt.datetime | str | None) -> str | None:
-    if value is None:
-        return None
-    if isinstance(value, dt.datetime):
-        return value.astimezone(dt.timezone.utc).isoformat()
-    return str(value)
-
-
 def _date(value: str | None) -> dt.date | None:
     if not value:
         return None
@@ -216,19 +207,6 @@ class ResearchClaim:
             key: value.value if isinstance(value, Enum) else list(value) if isinstance(value, tuple) else value
             for key, value in payload.items()
         }
-
-
-def validate_numeric_observation(envelope: EvidenceEnvelope) -> tuple[bool, list[str]]:
-    reasons: list[str] = []
-    if not isinstance(envelope.value, (int, float)) or isinstance(envelope.value, bool) or not math.isfinite(envelope.value):
-        reasons.append("value is not a finite number")
-    if not envelope.unit:
-        reasons.append("unit is missing")
-    if not envelope.observation_date and not envelope.fiscal_period_end:
-        reasons.append("observation period is missing")
-    if envelope.provider_status != ProviderStatus.OK:
-        reasons.append(f"provider status is {envelope.provider_status.value}")
-    return not reasons, reasons
 
 
 def validate_comparable_observations(

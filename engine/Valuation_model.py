@@ -228,28 +228,11 @@ SECTOR_THEME_NAMES = {
     "GLD": "Gold / Miners",
 }
 
-ASSET_PROXIES = {
-    "SPY": "US equities",
-    "QQQ": "Growth equities",
-    "IWM": "Small caps",
-    "IBIT": "Crypto",
-    "GLD": "Gold",
-    "DBC": "Commodities",
-    "TLT": "Long duration bonds",
-    "UUP": "US dollar",
-}
 
 TICKER_ALIASES = {
     "SQ": "XYZ",
 }
 
-MANUAL_MACRO_INDICATORS = [
-    "Fed Funds Rate",
-    "M2 Liquidity",
-    "Reverse Repo",
-    "CPI / Inflation",
-    "Credit Spread",
-]
 
 MACRO_FALLBACKS = {
     "tnx": [
@@ -333,15 +316,6 @@ def trend_threshold_distance(value, threshold):
     diff = value - threshold
     direction = "above" if diff >= 0 else "below"
     return f"{abs(diff) * 100:.2f} percentage points {direction} threshold"
-
-
-def divider(title=""):
-    if title:
-        print(f"\n{'=' * 72}")
-        print(f"  {title}")
-        print(f"{'=' * 72}")
-    else:
-        print("-" * 72)
 
 
 def safe(info, *keys, default=None):
@@ -520,10 +494,6 @@ def band(score):
     if score >= 30:
         return "Weak"
     return "Stress"
-
-
-def print_row(label, value, note=""):
-    print(f"  {label:<34} {value:<16} {note}")
 
 
 def emoji_for_sector(name):
@@ -1809,7 +1779,6 @@ def narrative_classification(quality, heat, rel_strength, pe_score):
     ticker = quality.get("ticker", "")
     accel = quality.get("accel")
     fcf = quality.get("fcf")
-    margin_expansion = quality.get("margin_expansion")
     quality_score = quality.get("score", 50)
     six_month = heat.get("six_month")
     dist_200 = heat.get("dist_200")
@@ -2631,32 +2600,6 @@ def narrative_strength(ticker):
     }
 
 
-def financial_quality_label(quality):
-    score = quality.get("score", 50)
-    fcf = quality.get("fcf")
-    if score >= 80 and is_number(fcf) and fcf > 0:
-        return "High"
-    if score >= 65:
-        return "Solid"
-    if score >= 50:
-        return "Mixed"
-    return "Weak / Unproven"
-
-
-def momentum_positioning_label(heat):
-    momentum = heat.get("momentum_heat", 0)
-    if momentum >= 75:
-        return "Crowded / Hot"
-    if momentum >= 50:
-        return "Strong Uptrend"
-    if momentum >= 25:
-        return "Healthy / Controlled Momentum"
-    structure = momentum_structure(heat)
-    if structure.startswith("Correction"):
-        return "Cooling / Base-Building"
-    return "Mixed / Transition"
-
-
 def print_narrative_evidence(narrative):
     print(f"Narrative Strength: {narrative['label']}")
     print("Driven by:")
@@ -3070,7 +3013,6 @@ def print_provider_warning_section(data, fragility, catalysts):
     print()
 
 
-
 def compute_risk_regime_report():
     data = collect_risk_regime_data(fetch_history)
     return analyze_risk_regime(data)
@@ -3300,27 +3242,6 @@ def print_conclusion_command():
     print()
     print("Current risk:")
     print(f"{intensity_label(avg_heat, low='Low valuation stretch', mid='Moderate valuation stretch', high='High valuation stretch', extreme='Extreme valuation stretch')}")
-
-
-def commentary_lines(macro, leader, candidates, candidate_narrative):
-    leader_text = leader["name"] if leader else "the leading risk pocket"
-    top = candidates[0]["ticker"] if candidates else "the highest-quality leaders"
-    macro_text = macro_label(macro["macro_score"]).replace(" ⚠", "").replace(" 🚀", "").lower()
-    heat = candidate_narrative["heat"] if candidate_narrative else {"heat": 0}
-
-    lines = [
-        f"Institutional capital rotation remains concentrated in {leader_text}, while the macro backdrop is {macro_text}.",
-        f"The strongest candidates are being selected for acceleration and cash-flow quality, with {top} currently screening as the leading institutional target.",
-    ]
-
-    if heat["heat"] >= 70:
-        lines.append("The opportunity is real, but positioning is crowded; this is a chase-risk environment rather than a clean early entry.")
-    elif heat["heat"] >= 45:
-        lines.append("The setup remains constructive, but momentum is warming and entries need more discipline.")
-    else:
-        lines.append("The narrative remains supported without clear evidence of extreme positioning pressure.")
-
-    return lines
 
 
 def market_character_label(macro, fragility, catalysts, sector_positioning_report):
@@ -4047,159 +3968,6 @@ def parse_valuation_options(args):
     return options
 
 
-# Layer 1
-def macro_regime_engine():
-    divider("LAYER 1 - MACRO REGIME ENGINE")
-    print("  Mapping which asset class is attracting capital through rates, USD, and risk preference.")
-
-    tnx_level, tnx_3m, _tnx_source, _tnx_sources = fetch_macro_level_change(MACRO_FALLBACKS["tnx"])
-    vix_level, _vix_3m, _vix_source, _vix_sources = fetch_macro_level_change(MACRO_FALLBACKS["vix"])
-    front_rate_ticker, front_rate = fetch_first_history(["2YY=F", "^IRX", "^FVX"], "1y")
-    dxy = fetch_history("DX-Y.NYB", "1y")
-    hyg_ief = relative_change("HYG", "IEF", 63)
-
-    front_rate_level = last_close(front_rate_ticker)
-    dxy_level = last_close("DX-Y.NYB")
-
-    front_rate_3m = price_change(front_rate, 63)
-    dxy_3m = price_change(dxy, 63)
-
-    yield_curve = None
-    if is_number(tnx_level) and is_number(front_rate_level) and front_rate_ticker != "^IRX":
-        yield_curve = (tnx_level - front_rate_level) / 100
-
-    rate_score = score_from_change(tnx_3m, bullish_when_positive=False, scale=0.12)
-    front_rate_score = score_from_change(front_rate_3m, bullish_when_positive=False, scale=0.12)
-    usd_score = score_from_change(dxy_3m, bullish_when_positive=False, scale=0.06)
-    curve_score = 60 if yield_curve and yield_curve > 0 else 40 if yield_curve and yield_curve < 0 else 50
-    vix_score = 75 if vix_level and vix_level < 16 else 60 if vix_level and vix_level < 22 else 35 if vix_level else 50
-    credit_score = score_from_change(hyg_ief, bullish_when_positive=True, scale=0.05)
-
-    liquidity_score = (rate_score * 0.30) + (front_rate_score * 0.15) + (usd_score * 0.25) + (curve_score * 0.10) + (credit_score * 0.20)
-    risk_score = (vix_score * 0.55) + (credit_score * 0.45)
-    macro_score = (liquidity_score * 0.60) + (risk_score * 0.40)
-
-    print()
-    print_row("10Y yield", pct(tnx_level / 100 if tnx_level else None), f"3M change {pct(tnx_3m)}")
-    print_row("2Y / front-rate proxy", pct(front_rate_level / 100 if front_rate_level else None), f"{front_rate_ticker}; 3M change {pct(front_rate_3m)}")
-    print_row("2Y / 10Y curve", pct(yield_curve), "positive curve supports easier capital allocation")
-    print_row("DXY", fmt(dxy_level), f"3M change {pct(dxy_3m)}")
-    print_row("VIX", fmt(vix_level), "risk appetite gauge")
-    print_row("HYG vs IEF", pct(hyg_ief), "credit risk preference proxy")
-    print()
-    print_row("Liquidity / cost of capital", fmt(liquidity_score, 1), band(liquidity_score))
-    print_row("Market risk preference", fmt(risk_score, 1), band(risk_score))
-    print_row("Macro regime score", fmt(macro_score, 1), band(macro_score))
-
-    asset_rows = []
-    for ticker, label in ASSET_PROXIES.items():
-        hist = fetch_history(ticker, "1y")
-        one_month = price_change(hist, 21)
-        three_month = price_change(hist, 63)
-        six_month = price_change(hist, 126)
-        rel = three_month if ticker == "SPY" else relative_change(ticker, "SPY", 63)
-        score = (
-            score_from_change(one_month, True, 0.08) * 0.30
-            + score_from_change(three_month, True, 0.14) * 0.35
-            + score_from_change(six_month, True, 0.22) * 0.20
-            + score_from_change(rel, True, 0.12) * 0.15
-        )
-        asset_rows.append({
-            "ticker": ticker,
-            "label": label,
-            "score": score,
-            "one_month": one_month,
-            "three_month": three_month,
-            "six_month": six_month,
-            "rel": rel,
-        })
-
-    asset_rows.sort(key=lambda row: row["score"], reverse=True)
-    print("\n  Asset attraction map:")
-    print(f"  {'Proxy':<6} {'Asset':<22} {'Score':>7} {'1M':>9} {'3M':>9} {'6M':>9} {'3M vs SPY':>11}")
-    print(f"  {'-' * 76}")
-    for row in asset_rows[:5]:
-        print(
-            f"  {row['ticker']:<6} {row['label']:<22} {row['score']:>7.1f} "
-            f"{pct(row['one_month']):>9} {pct(row['three_month']):>9} {pct(row['six_month']):>9} {pct(row['rel']):>11}"
-        )
-
-    unavailable = ", ".join(MANUAL_MACRO_INDICATORS)
-    print(f"\n  Manual / external data needed for full macro stack: {unavailable}.")
-
-    if macro_score >= 65:
-        narrative = "Liquidity easing: valuation pressure falls, growth and long-duration narratives can rerate."
-    elif macro_score <= 40:
-        narrative = "Liquidity tightening: USD/rates/risk stress can compress multiples and pull capital defensive."
-    else:
-        narrative = "Mixed macro: capital rotates selectively toward sectors with clear earnings and narrative support."
-
-    print(f"\n  Regime read: {narrative}")
-
-    return {
-        "macro_score": macro_score,
-        "liquidity_score": liquidity_score,
-        "risk_score": risk_score,
-        "narrative": narrative,
-    }
-
-
-# Layer 2
-def sector_rotation_engine():
-    divider("LAYER 2 - WHERE CAPITAL IS GOING")
-    print("  Ranking sectors by relative strength vs SPY, multi-period momentum, and breakout strength.")
-
-    rows = []
-    for ticker, name in SECTOR_ETFS.items():
-        hist = fetch_history(ticker, "1y")
-        if hist is None:
-            continue
-
-        rel_1m = relative_change(ticker, "SPY", 21)
-        rel_3m = relative_change(ticker, "SPY", 63)
-        rel_6m = relative_change(ticker, "SPY", 126)
-        absolute_3m = price_change(hist, 63)
-        close = float(hist["Close"].iloc[-1])
-        high_252 = float(hist["Close"].tail(252).max())
-        breakout = (close / high_252 - 1) if high_252 else None
-
-        momentum_score = (
-            score_from_change(rel_1m, True, 0.06) * 0.35
-            + score_from_change(rel_3m, True, 0.10) * 0.40
-            + score_from_change(rel_6m, True, 0.16) * 0.25
-        )
-        breakout_score = score_from_change(breakout, True, 0.08)
-        score = momentum_score * 0.75 + breakout_score * 0.25
-
-        rows.append({
-            "ticker": ticker,
-            "name": name,
-            "rel_1m": rel_1m,
-            "rel_3m": rel_3m,
-            "rel_6m": rel_6m,
-            "absolute_3m": absolute_3m,
-            "breakout": breakout,
-            "score": score,
-        })
-
-    rows.sort(key=lambda row: row["score"], reverse=True)
-
-    print()
-    print(f"  {'ETF':<6} {'Sector / Asset':<28} {'Score':>7} {'1M RS':>10} {'3M RS':>10} {'6M RS':>10} {'Breakout':>10}")
-    print(f"  {'-' * 88}")
-    for row in rows[:10]:
-        print(
-            f"  {row['ticker']:<6} {row['name']:<28} {row['score']:>7.1f} "
-            f"{pct(row['rel_1m']):>10} {pct(row['rel_3m']):>10} {pct(row['rel_6m']):>10} {pct(row['breakout']):>10}"
-        )
-
-    if rows:
-        leader = rows[0]
-        print(f"\n  Rotation read: capital is most visibly rotating toward {leader['name']} ({leader['ticker']}).")
-
-    return rows
-
-
 # Layer 3
 def revenue_acceleration(ticker_obj):
     try:
@@ -4329,48 +4097,6 @@ def get_cashflow_statement(ticker_obj):
         if frame is not None and not frame.empty:
             return frame
     return None
-
-
-def revenue_growth_detail(ticker_obj):
-    try:
-        income = ticker_obj.quarterly_income_stmt
-        if income is None or income.empty or "Total Revenue" not in income.index:
-            return None
-        revenue = income.loc["Total Revenue"].dropna()
-        if len(revenue) < 5 or float(revenue.iloc[4]) == 0:
-            return None
-        current_yoy = float(revenue.iloc[0]) / float(revenue.iloc[4]) - 1
-        prior_yoy = None
-        acceleration = current_yoy
-        if len(revenue) >= 6 and float(revenue.iloc[5]) != 0:
-            prior_yoy = float(revenue.iloc[1]) / float(revenue.iloc[5]) - 1
-            acceleration = current_yoy - prior_yoy
-        return {"current_yoy": current_yoy, "prior_yoy": prior_yoy, "acceleration": acceleration}
-    except Exception:
-        return None
-
-
-def margin_expansion_detail(ticker_obj):
-    try:
-        income = ticker_obj.quarterly_income_stmt
-        if income is None or income.empty or "Total Revenue" not in income.index:
-            return None
-        margin_row = None
-        for candidate in ["Operating Income", "Pretax Income", "Net Income"]:
-            if candidate in income.index:
-                margin_row = candidate
-                break
-        if margin_row is None:
-            return None
-        revenue = income.loc["Total Revenue"].dropna()
-        margin_income = income.loc[margin_row].dropna()
-        if len(revenue) < 5 or len(margin_income) < 5 or float(revenue.iloc[0]) == 0 or float(revenue.iloc[4]) == 0:
-            return None
-        latest_margin = float(margin_income.iloc[0]) / float(revenue.iloc[0])
-        prior_year_margin = float(margin_income.iloc[4]) / float(revenue.iloc[4])
-        return {"basis": margin_row, "latest_margin": latest_margin, "prior_year_margin": prior_year_margin, "expansion": latest_margin - prior_year_margin}
-    except Exception:
-        return None
 
 
 def analyst_coverage_status(info):
@@ -4759,200 +4485,6 @@ def print_company_analysis(ticker):
     if not standard_framework and security_type not in {"ETF_OR_FUND", "SPAC_OR_SHELL", "INVALID_OR_UNRESOLVED", "PRIVATE_COMPANY_PROXY"}:
         print()
         print_company_economics(build_company_economics(snapshot_from_resolved_security(resolved)))
-
-
-def company_quality_engine(tickers):
-    divider("LAYER 3 - INSTITUTIONAL TARGET QUALITY")
-    print("  Looking for companies in the active narrative that have growth, margin, cash flow, and execution quality.")
-
-    rows = []
-    for ticker in tickers:
-        t = yf.Ticker(ticker)
-        try:
-            info = t.info
-        except Exception:
-            info = {}
-
-        rev_growth = safe(info, "revenueGrowth")
-        earnings_growth = safe(info, "earningsGrowth", "earningsQuarterlyGrowth")
-        op_margin = safe(info, "operatingMargins")
-        gross_margin = safe(info, "grossMargins")
-        roe = safe(info, "returnOnEquity", "returnOnAssets")
-        fcf = safe(info, "freeCashflow")
-        cash = safe(info, "totalCash", default=0)
-        debt = safe(info, "totalDebt", default=0)
-        accel = revenue_acceleration(t)
-        margin_expansion = operating_margin_expansion(t)
-
-        growth_score = (
-            score_from_change(rev_growth, True, 0.25) * 0.45
-            + score_from_change(earnings_growth, True, 0.35) * 0.35
-            + score_from_change(accel, True, 0.10) * 0.20
-        )
-        profitability_score = (
-            score_from_change(op_margin, True, 0.30) * 0.35
-            + score_from_change(gross_margin, True, 0.55) * 0.25
-            + score_from_change(roe, True, 0.30) * 0.25
-            + score_from_change(margin_expansion, True, 0.08) * 0.15
-        )
-        cash_score = 50
-        if is_number(fcf):
-            cash_score += 20 if fcf > 0 else -20
-        if is_number(cash) and is_number(debt):
-            cash_score += 15 if cash > debt else -10
-        cash_score = clamp(cash_score)
-
-        quality_score = growth_score * 0.40 + profitability_score * 0.35 + cash_score * 0.25
-
-        rows.append({
-            "ticker": ticker,
-            "name": safe(info, "shortName", "longName", default=ticker),
-            "rev_growth": rev_growth,
-            "earnings_growth": earnings_growth,
-            "op_margin": op_margin,
-            "roe": roe,
-            "fcf": fcf,
-            "net_cash": (cash - debt) if is_number(cash) and is_number(debt) else None,
-            "accel": accel,
-            "margin_expansion": margin_expansion,
-            "score": quality_score,
-        })
-
-    rows.sort(key=lambda row: row["score"], reverse=True)
-
-    print()
-    print(f"  {'Ticker':<8} {'Company':<28} {'Score':>7} {'Rev':>9} {'EPS':>9} {'Op Mrg':>9} {'ROE/ROA':>9} {'Accel':>9}")
-    print(f"  {'-' * 96}")
-    for row in rows:
-        print(
-            f"  {row['ticker']:<8} {row['name'][:28]:<28} {row['score']:>7.1f} "
-            f"{pct(row['rev_growth']):>9} {pct(row['earnings_growth']):>9} {pct(row['op_margin']):>9} "
-            f"{pct(row['roe']):>9} {pct(row['accel']):>9}"
-        )
-
-    return rows
-
-
-# Layer 4
-def heat_engine(tickers):
-    divider("LAYER 4 - CHASE RISK / OVERHEATING")
-    print("  Measuring valuation stretch, momentum heat, distance from moving averages, and vertical price acceleration.")
-
-    rows = []
-    for ticker in tickers:
-        t = yf.Ticker(ticker)
-        try:
-            info = t.info
-        except Exception:
-            info = {}
-        hist = fetch_history(ticker, "1y")
-
-        current = float(hist["Close"].iloc[-1]) if hist is not None else safe(info, "currentPrice", "regularMarketPrice")
-        ma50 = moving_average(hist, 50)
-        ma200 = moving_average(hist, 200)
-        ticker_rsi = rsi(hist)
-        one_month = price_change(hist, 21)
-        three_month = price_change(hist, 63)
-        vertical = one_month - (three_month / 3) if one_month is not None and three_month is not None else None
-
-        forward_pe = safe(info, "forwardPE")
-        peg = safe(info, "pegRatio", "trailingPegRatio")
-        ev_sales = safe(info, "enterpriseToRevenue", "priceToSalesTrailing12Months")
-
-        dist_50 = (current / ma50 - 1) if current and ma50 else None
-        dist_200 = (current / ma200 - 1) if current and ma200 else None
-
-        valuation_heat = 0
-        valuation_heat += 25 if forward_pe and forward_pe > 45 else 15 if forward_pe and forward_pe > 30 else 5
-        valuation_heat += 20 if peg and peg > 2.5 else 10 if peg and peg > 1.5 else 0
-        valuation_heat += 20 if ev_sales and ev_sales > 12 else 10 if ev_sales and ev_sales > 7 else 0
-
-        momentum_heat = 0
-        momentum_heat += 25 if ticker_rsi and ticker_rsi > 75 else 15 if ticker_rsi and ticker_rsi > 65 else 0
-        momentum_heat += 20 if dist_50 and dist_50 > 0.18 else 10 if dist_50 and dist_50 > 0.10 else 0
-        momentum_heat += 20 if dist_200 and dist_200 > 0.45 else 10 if dist_200 and dist_200 > 0.25 else 0
-        momentum_heat += 15 if vertical and vertical > 0.10 else 8 if vertical and vertical > 0.05 else 0
-
-        heat_score = clamp(valuation_heat + momentum_heat)
-        rows.append({
-            "ticker": ticker,
-            "forward_pe": forward_pe,
-            "peg": peg,
-            "ev_sales": ev_sales,
-            "rsi": ticker_rsi,
-            "dist_50": dist_50,
-            "dist_200": dist_200,
-            "vertical": vertical,
-            "heat": heat_score,
-        })
-
-    rows.sort(key=lambda row: row["heat"], reverse=True)
-
-    print()
-    print(f"  {'Ticker':<8} {'Heat':>7} {'Fwd PE':>9} {'PEG':>8} {'EV/Sales':>10} {'RSI':>8} {'>50MA':>9} {'>200MA':>9}")
-    print(f"  {'-' * 84}")
-    for row in rows:
-        print(
-            f"  {row['ticker']:<8} {row['heat']:>7.1f} {fmt(row['forward_pe']):>9} {fmt(row['peg']):>8} "
-            f"{fmt(row['ev_sales']):>10} {fmt(row['rsi']):>8} {pct(row['dist_50']):>9} {pct(row['dist_200']):>9}"
-        )
-
-    return rows
-
-
-# Layer 5
-def final_output(macro, sectors, quality_rows, heat_rows):
-    divider("LAYER 5 - MARKET STRUCTURE OUTPUT")
-
-    leading_sector = sectors[0] if sectors else None
-    quality_by_ticker = {row["ticker"]: row for row in quality_rows}
-    heat_by_ticker = {row["ticker"]: row for row in heat_rows}
-
-    print("  This is not a buy/sell engine. It describes liquidity, capital flow, rerating, narrative acceleration, and positioning risk.")
-    print()
-    print_row("Macro regime", fmt(macro["macro_score"], 1), macro["narrative"])
-    if leading_sector:
-        print_row("Capital flow leader", f"{leading_sector['ticker']} / {leading_sector['name']}", f"rotation score {leading_sector['score']:.1f}")
-
-    if quality_rows:
-        best = quality_rows[0]
-        heat = heat_by_ticker.get(best["ticker"], {})
-        heat_score = heat.get("heat")
-        if heat_score is None:
-            risk = "heat not measured"
-        elif heat_score >= 70:
-            risk = "rerating is hot; chase risk is elevated"
-        elif heat_score >= 45:
-            risk = "rerating is active; entry discipline matters"
-        else:
-            risk = "quality is present without obvious momentum overheating"
-
-        print_row("Institutional target", f"{best['ticker']} / {best['name'][:22]}", f"quality score {best['score']:.1f}; {risk}")
-
-    print("\n  Framework read:")
-    if macro["macro_score"] >= 65 and leading_sector and leading_sector["score"] >= 65:
-        print("  Liquidity and sector rotation are aligned. The market is rewarding the leading narrative with multiple expansion.")
-    elif macro["macro_score"] <= 40:
-        print("  Macro pressure is dominant. Capital may prefer defensives, cash-flow durability, USD exposure, or commodities until rates/USD/risk improve.")
-    elif leading_sector and leading_sector["score"] >= 65:
-        print("  Sector rotation is strong even though macro is mixed. This is a selective narrative market, not broad beta expansion.")
-    else:
-        print("  No clean capital rotation signal yet. Watch for improving relative strength plus falling cost-of-capital pressure.")
-
-    if quality_rows:
-        print("\n  Company lens:")
-        for row in quality_rows:
-            heat = heat_by_ticker.get(row["ticker"], {}).get("heat")
-            heat_label = "overheated" if heat and heat >= 70 else "warm" if heat and heat >= 45 else "not stretched"
-            print(f"  - {row['ticker']}: quality {row['score']:.1f}, heat {fmt(heat, 1)} ({heat_label}).")
-
-
-def run_framework(tickers):
-    macro = macro_regime_engine()
-    sectors = sector_rotation_engine()
-    quality_rows = company_quality_engine(tickers) if tickers else []
-    heat_rows = heat_engine(tickers) if tickers else []
-    final_output(macro, sectors, quality_rows, heat_rows)
 
 
 if __name__ == "__main__":

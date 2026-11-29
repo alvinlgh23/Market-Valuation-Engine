@@ -11,7 +11,7 @@ import datetime as dt
 import json
 import math
 from abc import ABC, abstractmethod
-from dataclasses import asdict, dataclass, field, fields, is_dataclass
+from dataclasses import dataclass, field, fields, is_dataclass
 from enum import Enum
 from pathlib import Path
 from typing import Any
@@ -391,18 +391,6 @@ class CompanyEconomicsProfile:
         return {"company_economics": payload}
 
 
-class StructuredFinancialEvidenceProvider(ABC):
-    @abstractmethod
-    def collect(self, ticker: str) -> CompanySnapshot:
-        raise NotImplementedError
-
-
-class StructuredOperationalEvidenceProvider(ABC):
-    @abstractmethod
-    def enrich(self, snapshot: CompanySnapshot) -> CompanySnapshot:
-        raise NotImplementedError
-
-
 class QualitativeEvidenceProvider(ABC):
     @abstractmethod
     def collect(self, snapshot: CompanySnapshot) -> list[EvidenceItem]:
@@ -472,21 +460,6 @@ class QualitativeCompanyEconomicsExtractor(QualitativeEvidenceProvider):
         return extract_live_for_ticker(ticker, **kwargs)
 
 
-class ExistingStructuredFinancialProvider(StructuredFinancialEvidenceProvider):
-    """Adapter over the existing valuation collector; collection happens once."""
-
-    def collect(self, ticker: str) -> CompanySnapshot:
-        from intrinsic_valuation import collect_valuation_data
-
-        return snapshot_from_valuation_data(collect_valuation_data(ticker))
-
-
-class NoOpOperationalProvider(StructuredOperationalEvidenceProvider):
-    def enrich(self, snapshot: CompanySnapshot) -> CompanySnapshot:
-        return snapshot
-
-
-
 def sec_bank_balances(ticker: str, facts: dict | None = None) -> dict[str, float]:
     """Deposits, loans and their growth from a year earlier, from SEC company facts (the same reading as the card's
     operating signals). Returns only what the filings report."""
@@ -511,7 +484,7 @@ def snapshot_from_valuation_data(data: dict) -> CompanySnapshot:
     info = data.get("info") or {}
     revenue = data.get("revenue_history") or []
     op_income = data.get("operating_income_history") or []
-    income, cashflow, balance = data.get("income"), data.get("cashflow"), data.get("balance")
+    cashflow, balance = data.get("cashflow"), data.get("balance")
 
     def values(frame, *names):
         if frame is None or getattr(frame, "empty", False):

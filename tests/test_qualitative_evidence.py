@@ -3,7 +3,6 @@
 import json
 from pathlib import Path
 
-import pytest
 
 from company_economics import QualitativeCompanyEconomicsExtractor
 from company_economics_registry import Archetype
@@ -13,7 +12,6 @@ from qualitative_evidence import (
     _extract_interaction_output_text,
     accept_candidate,
     api_key_from_env,
-    empty_candidate_store,
     evaluate_against_gold_standard,
     extract_from_filing_text,
     kpi_catalog_for_archetype,

@@ -41,18 +41,6 @@ export interface CompanyResearchProvider {
   getValuation(ticker: string): Promise<CompanyEconomicsPayload["company_economics"]["valuation_assumption_review"] | null>;
 }
 
-export const fixtureCompanyResearchProvider: CompanyResearchProvider = {
-  async getCompanyResearch(ticker) {
-    return companyEconomicsFixtures[ticker.toUpperCase()] ?? null;
-  },
-  async getCompanyEconomics(ticker) {
-    return companyEconomicsFixtures[ticker.toUpperCase()] ?? null;
-  },
-  async getValuation(ticker) {
-    return companyEconomicsFixtures[ticker.toUpperCase()]?.company_economics.valuation_assumption_review ?? null;
-  }
-};
-
 export function getCompanyResearchFixture(ticker: string): CompanyEconomicsPayload | null {
   return companyEconomicsFixtures[ticker.toUpperCase()] ?? null;
 }

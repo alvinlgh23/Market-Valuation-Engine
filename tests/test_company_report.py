@@ -6,7 +6,6 @@ from company_report import (
     _comparison_from_values,
     chase_risk,
     ev_ebitda_display,
-    financial_comparison,
     margin_comparison,
     price_vs_fundamental_decomposition,
     validate_company_metrics,
