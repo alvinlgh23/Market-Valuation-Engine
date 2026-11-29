@@ -51,32 +51,32 @@ Macro
 
 ```bash
 pip install yfinance pandas
-python model.py
-python Valuation_model.py
-python model.py 6
-python model.py full
-python model.py 7
-python model.py risk-regime
-python model.py macro
-python model.py 1
-python model.py sectors
-python model.py sectors all
-python model.py 2
-python model.py sector semis
-python model.py theme utilities
-python model.py company NVDA
-python model.py economics PLTR
-python model.py company-economics NVDA --json
-python model.py stock MU
-python model.py risk NVDA
-python model.py conclusion
-python model.py inflation
-python model.py cpi
-python model.py inflation-pressure
-python model.py value MSFT
-python model.py valuation CRWD --json
-python model.py dcf MSFT --wacc 0.10 --terminal-growth 0.03
-python risk_regime.py
+python engine/model.py
+python engine/Valuation_model.py
+python engine/model.py 6
+python engine/model.py full
+python engine/model.py 7
+python engine/model.py risk-regime
+python engine/model.py macro
+python engine/model.py 1
+python engine/model.py sectors
+python engine/model.py sectors all
+python engine/model.py 2
+python engine/model.py sector semis
+python engine/model.py theme utilities
+python engine/model.py company NVDA
+python engine/model.py economics PLTR
+python engine/model.py company-economics NVDA --json
+python engine/model.py stock MU
+python engine/model.py risk NVDA
+python engine/model.py conclusion
+python engine/model.py inflation
+python engine/model.py cpi
+python engine/model.py inflation-pressure
+python engine/model.py value MSFT
+python engine/model.py valuation CRWD --json
+python engine/model.py dcf MSFT --wacc 0.10 --terminal-growth 0.03
+python engine/risk_regime.py
 ```
 
 Default menu:
@@ -108,13 +108,13 @@ Company reports are evidence-first. `company <ticker>` and `stock <ticker>` now 
 Company Economics is the deterministic bridge between company fundamentals and intrinsic valuation. It classifies a company into a small reusable archetype library, composes its growth equation, identifies supported or candidate scaling constraints, calculates only archetype-relevant efficiency metrics, generates observable falsification conditions, and reviews valuation assumptions without modifying them.
 
 ```bash
-python model.py economics PLTR
-python model.py company-economics NVDA --json
-python model.py economics TSM --fixture  # deterministic offline benchmark
-python company_research.py resolve AMD
-python company_research.py analyze AMD
-python company_research.py open AMD
-python company_research.py index
+python engine/model.py economics PLTR
+python engine/model.py company-economics NVDA --json
+python engine/model.py economics TSM --fixture  # deterministic offline benchmark
+python engine/company_research.py resolve AMD
+python engine/company_research.py analyze AMD
+python engine/company_research.py open AMD
+python engine/company_research.py index
 ```
 
 Version 1 includes enterprise AI software, SaaS, fabless semiconductor, foundry, hyperscaler, consumer platform, physical retail, bank, industrial, pharma/biotech, commodity producer, payment network, marketplace, utility/infrastructure, and generic operating-company archetypes. Growth engines and constraints are composed from reusable primitives rather than full per-ticker functions.
@@ -125,7 +125,7 @@ The JSON envelope is versioned at `company_economics_schema_version: "1.1"` and 
 
 Company research is on demand rather than a fixed ticker universe. `SecurityResolver` prefers the existing structured Yahoo collector and falls back to SEC submissions and Company Facts; the local schema-versioned cache records structural profiles and explicit research states. ETFs/funds, REITs, and SPAC/shell structures return specialized-framework states instead of being forced through operating-company economics.
 
-Limitations and AI governance: Valuation, scoring, and constraint-claim engines remain 100% deterministic and require no LLM or API key to run. Optional Gemini extraction (`GEMINI_API_KEY`, via `python model.py evidence ...`) operates strictly at the SEC-filing ingestion boundary: every extracted KPI or management constraint statement must pass deterministic verbatim-quote, numeric-grounding, and period checks before entering `data/operational_evidence_candidates.json` as `MACHINE_EXTRACTED` (`UNVERIFIED`, capped at `POSSIBLY_*` and withheld from `OBSERVED_*` conclusions), and promotes to `DOCUMENTARY_VERIFIED` only after explicit human acceptance. A financial proxy may rank candidate constraints but cannot establish the primary constraint, which remains `UNKNOWN` without directionally useful verified evidence. The system never produces investment recommendations.
+Limitations and AI governance: Valuation, scoring, and constraint-claim engines remain 100% deterministic and require no LLM or API key to run. Optional Gemini extraction (`GEMINI_API_KEY`, via `python engine/model.py evidence ...`) operates strictly at the SEC-filing ingestion boundary: every extracted KPI or management constraint statement must pass deterministic verbatim-quote, numeric-grounding, and period checks before entering `data/operational_evidence_candidates.json` as `MACHINE_EXTRACTED` (`UNVERIFIED`, capped at `POSSIBLY_*` and withheld from `OBSERVED_*` conclusions), and promotes to `DOCUMENTARY_VERIFIED` only after explicit human acceptance. A financial proxy may rank candidate constraints but cannot establish the primary constraint, which remains `UNKNOWN` without directionally useful verified evidence. The system never produces investment recommendations.
 
 The US Inflation Pressure Engine is a forward 3–6 month framework rather than a CPI display. It connects wages, shelter and rent, services, energy, and goods pressure to the Fed reaction function, rates, liquidity, and equity valuation sensitivity. It uses public FRED series, prints explicit thresholds and unavailable-data reasons, and produces evidence-based `Easing`, `Sticky`, `Reaccelerating`, or `Mixed / Two-sided` classifications without a black-box score.
 
@@ -158,10 +158,10 @@ WACC/terminal-growth sensitivity, reverse DCF, and JSON output. Manual overrides
 are supported for revenue growth, Year-5 FCF margin, WACC, and terminal growth.
 
 ```bash
-python model.py value MSFT
-python model.py valuation CRWD --json
-python model.py dcf MSFT --revenue-growth 0.12 --fcf-margin 0.25
-python model.py value CRWD --wacc 0.10 --terminal-growth 0.03
+python engine/model.py value MSFT
+python engine/model.py valuation CRWD --json
+python engine/model.py dcf MSFT --revenue-growth 0.12 --fcf-margin 0.25
+python engine/model.py value CRWD --wacc 0.10 --terminal-growth 0.03
 ```
 
 Reverse DCF solves for the Year-1 revenue growth path, reports the resulting
@@ -211,10 +211,10 @@ Some macro inputs remain provider-dependent or unavailable; reports disclose mis
 CHAINSTOX now has a cache-aware composition layer and progressive web interface for the audited research engines:
 
 ```bash
-python model.py research-system inventory --json
-python model.py research-system dashboard --json
-python model.py research-system full --json
-python model.py research-system full --live --json
+python engine/model.py research-system inventory --json
+python engine/model.py research-system dashboard --json
+python engine/model.py research-system full --json
+python engine/model.py research-system full --live --json
 
 cd frontend
 npm run dev
@@ -279,7 +279,7 @@ Supported API aliases:
 - `sectors-all`, `all-sectors` -> `sectors_all`
 
 `POST /v1/analyze` also accepts `{"mode":"sectors","input":"all"}` as an alias
-for `python model.py sectors all`.
+for `python engine/model.py sectors all`.
 
 Security model:
 

@@ -50,37 +50,37 @@ The model uses live market and macro data from Yahoo Finance and public FRED CSV
 Run the interactive menu:
 
 ```bash
-python model.py
+python engine/model.py
 ```
 
 Run commands directly:
 
 ```bash
-python model.py full
-python model.py risk-regime
-python model.py macro
-python model.py sectors
-python model.py sectors all
-python model.py sector semis
-python model.py theme energy
-python model.py company NVDA
-python model.py economics PLTR
-python model.py company-economics NVDA --json
-python model.py stock AAPL
-python model.py risk NVDA
-python model.py inflation
-python model.py cpi
-python model.py inflation-pressure
-python model.py value MSFT
-python model.py valuation CRWD --json
-python model.py dcf MU
+python engine/model.py full
+python engine/model.py risk-regime
+python engine/model.py macro
+python engine/model.py sectors
+python engine/model.py sectors all
+python engine/model.py sector semis
+python engine/model.py theme energy
+python engine/model.py company NVDA
+python engine/model.py economics PLTR
+python engine/model.py company-economics NVDA --json
+python engine/model.py stock AAPL
+python engine/model.py risk NVDA
+python engine/model.py inflation
+python engine/model.py cpi
+python engine/model.py inflation-pressure
+python engine/model.py value MSFT
+python engine/model.py valuation CRWD --json
+python engine/model.py dcf MU
 ```
 
-`python Valuation_model.py` also works, but `python model.py` is the cleaner default entry point.
+`python engine/Valuation_model.py` also works, but `python engine/model.py` is the cleaner default entry point.
 
 ## Interactive Menu
 
-When running `python model.py`, the system displays:
+When running `python engine/model.py`, the system displays:
 
 ```text
 Market Intelligence System
@@ -102,7 +102,7 @@ You can type either a number or a command. For example:
 ```text
 Select: 1
 Select: macro
-Select: python model.py full
+Select: python engine/model.py full
 Select: stock NVDA
 Select: sector semis
 Select: risk-regime
@@ -117,7 +117,7 @@ Select: value MSFT
 ### Full Market Intelligence Report
 
 ```bash
-python model.py full
+python engine/model.py full
 ```
 
 Runs the complete framework:
@@ -151,7 +151,7 @@ The extension layer adds:
 ### Macro Regime Scan
 
 ```bash
-python model.py macro
+python engine/model.py macro
 ```
 
 Shows:
@@ -173,10 +173,10 @@ The macro layer includes threshold diagnostics so major conclusions are tied to 
 ### Risk Regime & Defensive Rotation
 
 ```bash
-python model.py risk-regime
-python model.py regime
-python model.py rotation
-python model.py 7
+python engine/model.py risk-regime
+python engine/model.py regime
+python engine/model.py rotation
+python engine/model.py 7
 ```
 
 Runs the standalone Risk Regime & Defensive Rotation Monitor without the rest of the macro report.
@@ -184,10 +184,10 @@ Runs the standalone Risk Regime & Defensive Rotation Monitor without the rest of
 ### US Inflation Pressure Engine
 
 ```bash
-python model.py inflation
-python model.py cpi
-python model.py inflation-pressure
-python model.py 8
+python engine/model.py inflation
+python engine/model.py cpi
+python engine/model.py inflation-pressure
+python engine/model.py 8
 ```
 
 Runs one shared forward 3–6 month inflation report across wage pressure, the shelter/rent pipeline, services stickiness, energy/headline risk, and goods/supply-chain pressure. The synthesis uses explicit levels and trends to classify forward inflation pressure as `Easing`, `Sticky`, `Reaccelerating`, or `Mixed / Two-sided`, then connects the evidence to Fed sensitivity, yields, liquidity, and equity valuation sensitivity.
@@ -197,12 +197,12 @@ Public FRED series are used where available. Zillow, Apartment List, core PCE se
 ### Intrinsic Valuation Engine
 
 ```bash
-python model.py value MSFT
-python model.py valuation CRWD
-python model.py dcf MU
-python model.py fair-value MSFT --json
-python model.py value CRWD --wacc 0.10 --terminal-growth 0.03
-python model.py value MSFT --revenue-growth 0.12 --fcf-margin 0.25
+python engine/model.py value MSFT
+python engine/model.py valuation CRWD
+python engine/model.py dcf MU
+python engine/model.py fair-value MSFT --json
+python engine/model.py value CRWD --wacc 0.10 --terminal-growth 0.03
+python engine/model.py value MSFT --revenue-growth 0.12 --fcf-margin 0.25
 ```
 
 Stage 1 supports three complete frameworks:
@@ -261,8 +261,8 @@ standard error and exit status 2 without a traceback.
 ### Sector Rotation Leaderboard
 
 ```bash
-python model.py sectors
-python model.py sectors all
+python engine/model.py sectors
+python engine/model.py sectors all
 ```
 
 `sectors` shows the top rotation leaders.
@@ -274,11 +274,11 @@ The ranking is based on relative strength versus SPY across multiple time window
 ### Specific Sector Condition
 
 ```bash
-python model.py sector semis
-python model.py theme crypto
-python model.py theme clean-energy
-python model.py sector quantum
-python model.py sector space
+python engine/model.py sector semis
+python engine/model.py theme crypto
+python engine/model.py theme clean-energy
+python engine/model.py sector quantum
+python engine/model.py sector space
 ```
 
 Shows a specific sector or theme regardless of whether it is currently ranked first.
@@ -300,9 +300,9 @@ The output includes:
 ### Specific Company Condition
 
 ```bash
-python model.py company NVDA
-python model.py stock PLTR
-python model.py stock NEM
+python engine/model.py company NVDA
+python engine/model.py stock PLTR
+python engine/model.py stock NEM
 ```
 
 Shows an evidence-first company intelligence report:
@@ -320,7 +320,7 @@ The company report does not use the quality score as the main output and does no
 ### Company Overheat Check
 
 ```bash
-python model.py risk NVDA
+python engine/model.py risk NVDA
 ```
 
 Focuses on narrative strength, valuation expansion, momentum heat, and chase risk for a single company.
@@ -688,26 +688,26 @@ After code changes, run:
 python3 -m compileall .
 python3 -m unittest discover -s tests -v
 python3 -m pytest -q tests
-python3 model.py economics PLTR --fixture
-python3 model.py company-economics NVDA --fixture --json
-python3 company_research.py open AMD
-python3 company_research.py index
-python3 model.py macro
-python3 model.py full
-python3 model.py sectors
-python3 model.py sector semis
-python3 model.py stock NVDA
-python3 risk_regime.py
+python3 engine/model.py economics PLTR --fixture
+python3 engine/model.py company-economics NVDA --fixture --json
+python3 engine/company_research.py open AMD
+python3 engine/company_research.py index
+python3 engine/model.py macro
+python3 engine/model.py full
+python3 engine/model.py sectors
+python3 engine/model.py sector semis
+python3 engine/model.py stock NVDA
+python3 engine/risk_regime.py
 ```
 
 For narrative calibration, also test examples:
 
 ```bash
-python3 model.py stock PLTR
-python3 model.py stock COIN
-python3 model.py stock RBLX
-python3 model.py stock OSS
-python3 model.py stock NEM
+python3 engine/model.py stock PLTR
+python3 engine/model.py stock COIN
+python3 engine/model.py stock RBLX
+python3 engine/model.py stock OSS
+python3 engine/model.py stock NEM
 ```
 
 ## Interpretation Rules

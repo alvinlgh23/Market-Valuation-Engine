@@ -21,7 +21,7 @@ from environment import CARRY_EDGE_STATE, build_environment, fetch_boj_schedule,
 from sector_flow import all_sector_flow
 
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 CACHE_DIR = ROOT / ".cache" / "research"
 FRONTEND_FIXTURE = ROOT / "frontend" / "lib" / "fixtures" / "research-system.json"
 ENGINE_PYTHON = os.environ.get("CHAINSTOX_PYTHON_EXECUTABLE") or os.environ.get("CHAINSTOX_ENGINE_PYTHON") or sys.executable

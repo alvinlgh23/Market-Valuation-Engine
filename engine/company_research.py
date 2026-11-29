@@ -27,7 +27,7 @@ from company_economics import (
 )
 
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CACHE_DIR = ROOT / ".cache" / "company_economics"
 PROFILE_MAX_AGE_DAYS = 30
 

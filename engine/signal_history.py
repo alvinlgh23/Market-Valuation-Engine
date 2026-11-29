@@ -35,7 +35,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_HISTORY_DIR = ROOT / "data" / "history"
 FIELDS = ["signal_id", "observation_date", "value", "label", "source", "source_state", "recorded_at"]
 RECORDED_STATES = {"LIVE", "BACKFILL"}

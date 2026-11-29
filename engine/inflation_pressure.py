@@ -16,7 +16,7 @@ from data_sources.inflation_series import REGISTRY, SECTION_KEYS
 from data_sources.zillow import parse_zori_csv
 
 
-CACHE_DIR = Path(os.environ.get("INFLATION_CACHE_DIR", Path(__file__).resolve().parent / ".cache" / "inflation"))
+CACHE_DIR = Path(os.environ.get("INFLATION_CACHE_DIR", Path(__file__).resolve().parents[1] / ".cache" / "inflation"))
 CACHE_MAX_AGE = 6 * 60 * 60
 
 REFERENCES = {

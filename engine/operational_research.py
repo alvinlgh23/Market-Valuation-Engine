@@ -9,7 +9,7 @@ from pathlib import Path
 
 from evidence_contracts import EvidenceEnvelope, SourceStatus, StalenessStatus, ValidationStatus
 
-REGISTRY = Path(__file__).parent / "data" / "operational_series.json"
+REGISTRY = Path(__file__).resolve().parents[1] / "data" / "operational_series.json"
 
 
 @dataclass(frozen=True)

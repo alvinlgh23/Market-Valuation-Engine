@@ -17,7 +17,7 @@ from evidence_contracts import (
 )
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_REGISTRY = ROOT / "data" / "operational_evidence.json"
 REQUIRED_FIELDS = {
     "id", "issuer", "metric", "metric_definition", "value", "unit",

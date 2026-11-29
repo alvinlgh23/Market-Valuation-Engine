@@ -44,7 +44,7 @@ from typing import Any
 
 from signal_history import SignalStore, observation
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 # CHAINSTOX_WATCHLIST: the owner's list in its own mounted folder on a server (frontend/lib/stored.ts reads the same).
 WATCHLIST_PATH = Path(os.environ.get("CHAINSTOX_WATCHLIST", "").strip() or ROOT / "data" / "watchlist.json")
 ATTRIBUTION_CACHE = ROOT / ".cache" / "attribution"   # one file per company, refreshed daily (checklist 10.3)

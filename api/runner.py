@@ -60,7 +60,7 @@ def run_analysis(mode: str, input_value: str | None = None) -> dict[str, object]
     normalized_mode, args, normalized_input = command_for(mode, input_value)
     timeout = _int_from_env("ANALYSIS_TIMEOUT_SECONDS", DEFAULT_TIMEOUT_SECONDS)
     max_output = _int_from_env("MAX_OUTPUT_CHARS", DEFAULT_MAX_OUTPUT_CHARS)
-    command = [sys.executable, "model.py", *args]
+    command = [sys.executable, "engine/model.py", *args]
     started = time.monotonic()
 
     try:

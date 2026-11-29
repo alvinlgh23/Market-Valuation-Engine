@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 COMPASS_DIR = ROOT / "Centralbank-Compass" / "central-bank-compass"
 # FRED observations live in this repo, not in the nested Compass repo (refresh approved 2026-11-22).
 # scripts/refresh_compass_data.py seeds it from the Compass cache once and refreshes it online.

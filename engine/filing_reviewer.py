@@ -17,7 +17,7 @@ from typing import Any, Callable
 import ai_checks
 from llm_gateway import Gateway
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 REVIEW_DIR = ROOT / ".cache" / "reviews"
 MAX_NOTES = 5
 MAX_SOURCE_CHARS = 60_000          # the management discussion is cut here; a long 10-K section is still mostly covered
