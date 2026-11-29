@@ -75,3 +75,38 @@ def test_refresh_market_backs_up_once_a_day_and_keeps_the_last_valid_snapshot(tm
     assert result["state"] == "LIVE" and result["as_of"] == "2026-11-26"
     backup = json.loads((tmp_path / "backups" / "research-core-market-2026-11-26.json").read_text())
     assert backup["sectors"][0]["as_of"] == "2026-11-23"                            # the day's backup is not overwritten
+
+
+def test_start_skips_a_done_day_but_the_scheduled_run_repeats_it_after_the_close(tmp_path, monkeypatch):
+    # Owner 2026-11-30: a start on every stack start, plus the weekday run after the US close.
+    launched = []
+
+    class FakeProcess:
+        pid = 4242
+
+    monkeypatch.setattr(dr.subprocess, "Popen", lambda *a, **k: launched.append(a) or FakeProcess())
+    morning = dt.datetime(2026, 11, 26, 3, 0, tzinfo=dt.timezone.utc)
+    evening = dt.datetime(2026, 11, 26, 22, 0, tzinfo=dt.timezone.utc)
+    (tmp_path / "status.json").write_text(json.dumps({"state": "DONE", "data_date": "2026-11-26", "started_at": morning.isoformat()}))
+    assert dr.start(TODAY, tmp_path, now=evening).get("started") is None                 # startup start: today is done
+    assert dr.start(TODAY, tmp_path, scheduled=True, now=evening)["started"] is True      # after the close: run again
+    (tmp_path / "status.json").write_text(json.dumps({"state": "DONE", "data_date": "2026-11-26", "started_at": evening.isoformat()}))
+    assert dr.start(TODAY, tmp_path, scheduled=True, now=evening).get("started") is None  # the 22:30 retry does nothing
+    (tmp_path / "status.json").write_text(json.dumps({"state": "FAILED", "data_date": "2026-11-26", "started_at": morning.isoformat()}))
+    assert dr.start(TODAY, tmp_path, now=evening)["started"] is True                      # a cut-off run starts again
+    assert len(launched) == 2
+
+
+def test_a_second_run_keeps_write_ups_already_made_today(monkeypatch):
+    import company_verdict as cv
+    import company_writeup as cw
+    import filing_reviewer as fr
+    saved = {"status": "OK", "date": TODAY.isoformat(), "age_days": 0}
+    monkeypatch.setattr(cw, "load_writeup", lambda ticker, today=None: saved)
+    monkeypatch.setattr(fr, "load_review", lambda ticker, today=None: saved)
+    monkeypatch.setattr(fr, "review", lambda *a, **k: (_ for _ in ()).throw(AssertionError("model called")))
+    monkeypatch.setattr(cw, "write", lambda *a, **k: (_ for _ in ()).throw(AssertionError("model called")))
+    monkeypatch.setattr(cv, "attach_ai", lambda card, today: card.update(ai="attached"))
+    monkeypatch.setattr(cv, "save_verdict_cache", lambda ticker, card: None)
+    card = {"ticker": "META"}
+    assert dr.ai_for_card(card, TODAY) == {"review": "OK", "writeup": "KEPT"} and card["ai"] == "attached"

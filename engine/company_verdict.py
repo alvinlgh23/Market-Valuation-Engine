@@ -1057,7 +1057,8 @@ def what_if_inputs(report: dict[str, Any] | None, headline_base: Any) -> dict[st
 
 
 def attach_ai(card: dict[str, Any], today: dt.date) -> None:
-    """Today's AI review notes and write-up, if the daily refresh produced them. They never change a reading."""
+    """The latest AI review notes and write-up the daily refresh saved (up to ai_checks.MAX_AI_AGE_DAYS old; each
+    carries its `date` and `age_days`). They never change a reading."""
     from company_writeup import load_writeup
     from filing_reviewer import load_review
     review, writeup = load_review(card["ticker"], today), load_writeup(card["ticker"], today)

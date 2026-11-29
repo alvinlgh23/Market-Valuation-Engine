@@ -2867,6 +2867,7 @@ html, body { background: var(--research-bg); font-family: var(--font-research); 
 .jc-ai blockquote { margin: 4px 0 0; padding-left: 10px; border-left: 2px solid var(--research-line); color: var(--research-muted); font-size: 12.5px; line-height: 1.5; }
 .jc-ai small { display: block; color: var(--research-faint); font-size: 11.5px; line-height: 1.5; }
 .jc-ai-source { margin-top: 10px; }
+.jc-ai p.jc-ai-age { color: var(--research-muted); font-size: 12px; }
 
 /* ===== Downloadable research note (/report/[ticker] -> A4 PDF), sell-side equity research layout =====
    Navy band, serif headline, two-column first page with data sidebar, numbered exhibits with sources, disclosures. */

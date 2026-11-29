@@ -155,9 +155,9 @@ def _save(directory: Path, ticker: str, result: dict[str, Any]) -> None:
 
 
 def load_review(ticker: str, today: dt.date | None = None, directory: Path = REVIEW_DIR) -> dict[str, Any] | None:
-    """Today's saved review for the card, or None."""
+    """The saved review for the card if it is at most ai_checks.MAX_AI_AGE_DAYS old, or None."""
     try:
         result = json.loads((directory / f"{ticker.upper()}.json").read_text())
     except (OSError, ValueError):
         return None
-    return result if result.get("date") == (today or dt.date.today()).isoformat() else None
+    return ai_checks.recent_saved(result, today or dt.date.today())
