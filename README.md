@@ -1,348 +1,117 @@
 # CHAINSTOX
 
-## CHAINSTOX Macro World
+**Measuring what the market price assumes.** CHAINSTOX is a deterministic, self-auditing equity research system. It follows money from global macro and liquidity down through sectors to single companies. For each company it asks two questions: *what growth is today's share price assuming, and does the business support it?* and *how much of the recent move is the company itself, and how much is the market, the sector or macro?*
 
-The macro frontend is backed by a normalized research-engine integration spanning the United States, Japan, South Korea, Singapore, and the Euro Area.
+Live site: **https://chainstox.alvin-lim.com**
 
-A market intelligence and valuation research system for reading how capital moves through markets.
+CHAINSTOX is a research and education tool, not an investment adviser. It gives no price targets, no expected returns and no buy or sell calls.
 
-The model is designed to explain:
+## Design rules
 
-- liquidity and cost of capital
-- asset class attraction
-- sector rotation
-- narrative acceleration
-- institutional-quality company rerating
-- forward US inflation pressure across wages, shelter, services, energy, and goods
-- valuation stretch and overheating risk
-- positioning risk and chase-risk stage
-- sector-wide overcrowding risk
-- risk regime and defensive rotation
-- market phase and leadership durability
-- scenario confirmation / invalidation
-- early rotation candidates and narrative decay warnings
-- company-type-aware intrinsic valuation, reverse DCF, and sensitivity analysis
-- business-model, growth-engine, constraint, and evidence-traceable Company Economics
+1. **Reverse expectations, not target prices.** The valuation engine solves for the growth rate that today's price implies, then compares it with what the business has shown and what analysts expect.
+2. **Six separate axes, never added up.** Each company gets a judgment card with six readings on three horizons:
+   - **1–3 months:** sector flow and crowding.
+   - **6–12 months:** macro exposure, analyst estimates and fundamentals.
+   - **3–5 years:** valuation.
 
-## Flow
+   There is no composite score anywhere in the system.
+3. **Two accounting routes, fail closed.** Free cash flow to the firm is computed from both the income statement and the cash-flow statement. When they disagree, both results are shown. Missing data is never treated as zero.
+4. **Signals must pass their own tests.** Macro, sector and timing rules are tested out of sample. A rule that fails is removed from the live readings and labelled as failed. Every daily verdict is written to an append-only track record that is never backfilled.
+5. **Code does the maths, AI only translates.** Every number, regression and label comes from fixed, versioned rules. Language models only pull caveats out of SEC filings and write plain-language notes. Each output must pass six deterministic checks before it is shown: schema, verbatim quote, numeric grounding, no mental arithmetic, accounting sense and formatting.
+
+The full method is in the whitepapers: [English](CHAINSTOX_WHITEPAPER_EN.md), [中文](CHAINSTOX_WHITEPAPER.md) and a [short public version](CHAINSTOX_WHITEPAPER_PUBLIC.md).
+
+## What it covers
+
+| Area | What it does |
+|---|---|
+| **Valuation** | Dual-route FCFF; WACC built from Treasury yields, a two-year weekly beta and embedded debt cost; 5Y/10Y blended DCF; reverse DCF solved by 80-step bisection. Banks use justified price-to-book (market-implied ROE). ADRs are converted to their reporting currency at spot FX. Cyclical companies are capped at cycle averages. |
+| **Price attribution** | Two-stage regression over a 104-week window. Stage 1 strips macro out of the S&P 500 and an equal-weight sector benchmark. Stage 2 splits the stock's 1M and 3M return into market, sector, macro and company-specific parts, with a significance test on the company part. |
+| **Company economics** | Business-model archetypes, growth equation, candidate constraints and evidence from SEC 10-K, 10-Q and 20-F filings, plus quarterly reads and receivables, commitment and dilution checks. |
+| **Macro** | World map and country views for the US, Japan, South Korea, Singapore and the Euro Area. Fed path read from fed funds futures, a 27-metric US inflation pressure engine, liquidity, yen carry and the KOSPI semiconductor cycle. Central Bank Compass, the Shadow S$NEER and the KOSPI tracker run as nested engines. |
+| **Markets** | 34 sector and theme ETFs ranked within tiers with volatility adjustment. Money flow measured by breadth, volume, persistence and crowding. Also covers the risk regime, the market story and the S&P 500 profit breakdown. |
+| **Governance** | Signal scorecard, walk-forward tests, live track record (1/3/6/12-month spells against SPY) and rule-version tagging with hysteresis, so a rule change is never reported as a company change. |
+
+## The site
+
+- **Today:** the market story, what changed, and the holdings worth a look, each with its judgment card.
+- **Watchlist:** the owner's companies with drivers, events and alerts.
+- **Company and valuation pages:** the judgment card, the gap bar (implied growth against observed growth and consensus), price attribution, filing notes and a what-if valuation. A PDF research note can be exported.
+- **Market context:** the macro world map, sectors, the risk regime and the Fed path.
+
+Visitors can open any US-listed company. New companies are built on demand, and visitor limits apply. Only the owner, signed in with the owner key, can change the watchlist or start a refresh.
+
+## Repository layout
 
 ```text
-Macro
--> Sector
--> Company Fundamentals
--> Company Economics
--> Growth Sustainability
--> Intrinsic Valuation
--> Market Expectations
--> Positioning / Chase Risk
+engine/        Python research engines (valuation, attribution, macro, sectors, verdicts, daily refresh)
+engine/data_sources/  adapters for SEC, FRED, market history, Atlanta Fed and more
+frontend/      Next.js 16 + React 18 site; calls the engines through a restricted Python runner
+api/           older FastAPI wrapper around the CLI
+data/          reference data, signal history (data/history/*.csv) and the watchlist
+config/        AI model roles (all off until a model is chosen)
+deploy/        Docker hosting: Mac mini + Cloudflare Tunnel (deploy/local) and Oracle Cloud
+tests/         Python tests
+scripts/       helper scripts (Compass data seeding, fixture export)
+Centralbank-Compass/, KOSPI/, NEER/   nested engine repositories
 ```
 
-## Layers
+## Running it locally
 
-1. Macro regime engine: rates, yield curve, DXY, VIX, and credit-risk preference.
-2. Risk Regime & Defensive Rotation Monitor: rotation versus leadership unwind, broad risk-off, or liquidity / inflation stress.
-3. Capital destination: relative strength of sector ETFs and asset proxies versus SPY.
-4. Institutional target quality: growth, profitability, cash flow, balance sheet, and execution proxies.
-5. Chase-risk engine: valuation stretch, RSI, moving-average distance, and vertical price acceleration.
-6. Final market-structure read: a narrative output, not a buy/sell signal.
-7. Intelligence extensions: regime playbook, risk map, scenario analysis, leadership durability, watchlist profile, and narrative decay checks.
-
-## Usage
+Python 3.10 or newer (3.13 is tested) and Node 22.
 
 ```bash
-pip install yfinance pandas
-python engine/model.py
-python engine/Valuation_model.py
-python engine/model.py 6
-python engine/model.py full
-python engine/model.py 7
-python engine/model.py risk-regime
-python engine/model.py macro
-python engine/model.py 1
+pip install -r requirements-runtime.txt
+```
+
+```bash
+npm --prefix frontend ci && npm --prefix frontend run dev
+```
+
+The site serves cached results first and refreshes from live sources when asked. Set `CHAINSTOX_PYTHON_EXECUTABLE` if the Python with these packages is not `python3`. API keys (Gemini, OpenRouter, Groq, data.go.kr) are optional. They go in a git-ignored `.env` and are never written into config files.
+
+Command line examples:
+
+```bash
+python engine/model.py valuation NVDA --json
+```
+
+```bash
+python engine/company_verdict.py NVDA --json
+```
+
+```bash
+python engine/market_story.py --json
+```
+
+```bash
 python engine/model.py sectors
-python engine/model.py sectors all
-python engine/model.py 2
-python engine/model.py sector semis
-python engine/model.py theme utilities
-python engine/model.py company NVDA
-python engine/model.py economics PLTR
-python engine/model.py company-economics NVDA --json
-python engine/model.py stock MU
-python engine/model.py risk NVDA
-python engine/model.py conclusion
-python engine/model.py inflation
-python engine/model.py cpi
-python engine/model.py inflation-pressure
-python engine/model.py value MSFT
-python engine/model.py valuation CRWD --json
-python engine/model.py dcf MSFT --wacc 0.10 --terminal-growth 0.03
-python engine/risk_regime.py
 ```
-
-Default menu:
-
-```text
-Market Intelligence System
-
-1. Macro Regime Scan
-2. Hottest Sector Leaderboard
-3. Specific Sector Condition / Crowding
-4. Specific Company Condition / Chase Risk
-5. Company Overheat Check
-6. Full Hottest-Market Report
-7. Risk Regime & Defensive Rotation
-8. US Inflation Pressure Engine
-9. Intrinsic Valuation Engine
-10. Company Economics Engine
-```
-
-Use `full` when you want the system to identify the current hottest sector and strongest candidate automatically.
-The full and macro reports include a Risk Regime & Defensive Rotation Monitor to distinguish healthy rotation, narrow leadership unwind, broad risk-off, and liquidity / inflation stress.
-The full report also adds a capital-flow story, market phase, leadership durability score, regime playbook, market risk map, scenario analysis, early rotation candidates, crowding-versus-quality matrix, watchlist profile, and narrative decay warnings.
-Use `sector <name>` or `company <ticker>` when you want to inspect a specific sector or company regardless of whether it is currently ranked first.
-
-Company reports are evidence-first. `company <ticker>` and `stock <ticker>` now separate business fundamentals, valuation reality, price action versus fundamentals, narrative conviction, positioning risk, strengthening conditions, weakening conditions, and a final evidence-based interpretation.
-
-## Company Economics Engine
-
-Company Economics is the deterministic bridge between company fundamentals and intrinsic valuation. It classifies a company into a small reusable archetype library, composes its growth equation, identifies supported or candidate scaling constraints, calculates only archetype-relevant efficiency metrics, generates observable falsification conditions, and reviews valuation assumptions without modifying them.
 
 ```bash
-python engine/model.py economics PLTR
-python engine/model.py company-economics NVDA --json
-python engine/model.py economics TSM --fixture  # deterministic offline benchmark
-python engine/company_research.py resolve AMD
-python engine/company_research.py analyze AMD
-python engine/company_research.py open AMD
-python engine/company_research.py index
+python engine/daily_refresh.py --status
 ```
 
-Version 1 includes enterprise AI software, SaaS, fabless semiconductor, foundry, hyperscaler, consumer platform, physical retail, bank, industrial, pharma/biotech, commodity producer, payment network, marketplace, utility/infrastructure, and generic operating-company archetypes. Growth engines and constraints are composed from reusable primitives rather than full per-ticker functions.
-
-Every material conclusion follows `FACT -> PROXY -> INFERENCE`. Facts retain source and period metadata, calculated ratios are labeled, and every inference cites evidence IDs. Missing operating KPIs become structured data gaps. `UNKNOWN` and `INSUFFICIENT_EVIDENCE` are intended outputs.
-
-The JSON envelope is versioned at `company_economics_schema_version: "1.1"` and includes the company, classification, growth architecture, constraints, scaling economics, sustainability, falsification, financial translation, valuation review, market expectations, separate research-quality fields, data gaps, evidence trace, validation, and a frontend-ready economic graph. Structural profile cache files exclude live market price.
-
-Company research is on demand rather than a fixed ticker universe. `SecurityResolver` prefers the existing structured Yahoo collector and falls back to SEC submissions and Company Facts; the local schema-versioned cache records structural profiles and explicit research states. ETFs/funds, REITs, and SPAC/shell structures return specialized-framework states instead of being forced through operating-company economics.
-
-Limitations and AI governance: Valuation, scoring, and constraint-claim engines remain 100% deterministic and require no LLM or API key to run. Optional Gemini extraction (`GEMINI_API_KEY`, via `python engine/model.py evidence ...`) operates strictly at the SEC-filing ingestion boundary: every extracted KPI or management constraint statement must pass deterministic verbatim-quote, numeric-grounding, and period checks before entering `data/operational_evidence_candidates.json` as `MACHINE_EXTRACTED` (`UNVERIFIED`, capped at `POSSIBLY_*` and withheld from `OBSERVED_*` conclusions), and promotes to `DOCUMENTARY_VERIFIED` only after explicit human acceptance. A financial proxy may rank candidate constraints but cannot establish the primary constraint, which remains `UNKNOWN` without directionally useful verified evidence. The system never produces investment recommendations.
-
-The US Inflation Pressure Engine is a forward 3–6 month framework rather than a CPI display. It connects wages, shelter and rent, services, energy, and goods pressure to the Fed reaction function, rates, liquidity, and equity valuation sensitivity. It uses public FRED series, prints explicit thresholds and unavailable-data reasons, and produces evidence-based `Easing`, `Sticky`, `Reaccelerating`, or `Mixed / Two-sided` classifications without a black-box score.
-
-The retired Private AI module was removed from the working tree; it remains in git history.
-
-## Intrinsic Valuation Engine
-
-The valuation engine is separate from Company Intelligence. Company Intelligence
-explains business quality, narrative, market structure, and positioning; Intrinsic
-Valuation estimates value under explicit operating assumptions.
-
-```text
-Ticker
--> Security Classification
--> Valuation Method
--> Historical Base
--> Forecast Assumptions
--> Discount Rate
--> Scenario Valuation
--> Reverse DCF
--> Sensitivity
--> Interpretation
-```
-
-The first implemented valuation frameworks are a five-year FCFF DCF for mature
-operating companies, a revenue-to-FCFF convergence DCF for growth software, and a
-cycle-adjusted DCF for cyclical companies. Each produces traceable bear/base/bull
-assumptions, a transparent WACC, Gordon-growth terminal value, calculated
-WACC/terminal-growth sensitivity, reverse DCF, and JSON output. Manual overrides
-are supported for revenue growth, Year-5 FCF margin, WACC, and terminal growth.
+Tests:
 
 ```bash
-python engine/model.py value MSFT
-python engine/model.py valuation CRWD --json
-python engine/model.py dcf MSFT --revenue-growth 0.12 --fcf-margin 0.25
-python engine/model.py value CRWD --wacc 0.10 --terminal-growth 0.03
+python -m pytest
 ```
-
-Reverse DCF solves for the Year-1 revenue growth path, reports the resulting
-five-year CAGR, keeps WACC, Year-5 FCFF margin, terminal growth, and dilution
-fixed, and discloses its search bounds, residual, and convergence status. Invalid
-or boundary-only solutions are not presented as convergence.
-
-Financial institutions, REITs, pre-profit companies, ETFs/funds, and SPACs route
-to their economically appropriate framework but do not receive a fair value when
-the required residual-income, NAV/AFFO, runway, portfolio NAV, or trust-structure
-data is unavailable. The engine names the missing framework instead of applying
-an industrial-company DCF.
-
-Fair value is presented as a scenario range because small changes in long-duration
-growth, margins, discount rates, terminal economics, and dilution can materially
-change present value. Historical and peer ranges are displayed only when verified
-data is available; the engine does not invent them.
-
-Every report labels revenue, FCFF, balance-sheet, share-count, and price periods.
-Mixed annual/TTM inputs lower validation confidence. Internal validation checks
-forecast arithmetic, terminal value, the enterprise-to-equity bridge, share
-conversion, scenario ordering, WACC versus terminal growth, reverse DCF,
-period consistency, and sensitivity monotonicity.
-
-This is research infrastructure, not investment advice, and it never emits a
-buy/sell recommendation.
-
-## Risk Regime & Defensive Rotation Monitor
-
-This module explains whether weakness is mostly rotation within equities or a broader risk-off event.
-
-It compares US market structure, defensive sectors, global confirmation, credit, volatility, Treasuries, gold, and USD pressure. EWL / Switzerland is included as one global defensive equity proxy, not as a standalone signal.
-
-Classifications:
-
-- Healthy Rotation: momentum or high beta weakens, but breadth, defensives, credit, and volatility remain stable.
-- Narrow Leadership Unwind: crowded leaders such as momentum, mega-cap growth, or semiconductors weaken while broader breadth is not collapsing.
-- Broad Risk-Off: US, global, defensive, credit, and volatility evidence deteriorate together.
-- Liquidity / Inflation Stress: equities fall while Treasuries fail to hedge, USD strengthens, and credit weakens.
-
-The monitor influences sector and company interpretation by raising or lowering the required evidence for dip-buying, momentum continuation, and valuation discipline. It is not a trading signal.
-
-Some macro inputs remain provider-dependent or unavailable; reports disclose missing evidence and data gaps.
-
-## Integrated Research Frontend
-
-CHAINSTOX now has a cache-aware composition layer and progressive web interface for the audited research engines:
-
-```bash
-python engine/model.py research-system inventory --json
-python engine/model.py research-system dashboard --json
-python engine/model.py research-system full --json
-python engine/model.py research-system full --live --json
-
-cd frontend
-npm run dev
-```
-
-Open `http://localhost:3000` for the integrated command center and `/macro` for the world, country, transmission, Central Bank Compass, Shadow S$NEER, and KOSPI workspaces. `GET /api/research` serves the bundled last-valid payload; `?refresh=1` requests a live Python refresh and falls back cleanly if a source fails.
-
-The engine registry is `research_capabilities.py`. Research calculations remain in Python. The frontend does not recreate formulas, add an LLM, or emit buy/sell recommendations.
-
-## API Backend
-
-The CLI can also run behind a FastAPI service.
-
-Install dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
-Start the API locally:
-
-```bash
-uvicorn api.main:app --reload
-```
-
-Endpoints:
-
-```text
-GET  /health
-GET  /v1/modes
-POST /v1/analyze
-```
-
-Example request:
-
-```bash
-curl -X POST http://127.0.0.1:8000/v1/analyze \
-  -H "Content-Type: application/json" \
-  -d '{"mode":"company","input":"NVDA"}'
-```
-
-Supported API modes:
-
-- `macro`
-- `full`
-- `sectors`
-- `sectors_all`
-- `sector`
-- `company`
-- `risk`
-- `overheat`
-- `conclusion`
-
-Supported API aliases:
-
-- `1` -> `macro`
-- `2` -> `sectors`
-- `3`, `theme`, `sector-condition`, `check-sector` -> `sector`
-- `4`, `stock`, `company-condition`, `check-company` -> `company`
-- `5` -> `risk`
-- `6` -> `full`
-- `sectors-all`, `all-sectors` -> `sectors_all`
-
-`POST /v1/analyze` also accepts `{"mode":"sectors","input":"all"}` as an alias
-for `python engine/model.py sectors all`.
-
-Security model:
-
-- no arbitrary shell execution
-- strict mode whitelist
-- ticker validation with uppercase `A-Z`, 1-6 characters
-- sector whitelist
-- subprocess execution uses an argument array
-- timeout protection via `ANALYSIS_TIMEOUT_SECONDS`
-- output length cap via `MAX_OUTPUT_CHARS`
-
-Reliability layer:
-
-- in-memory response cache enabled by default
-- default cache TTL is 15 minutes via `CACHE_TTL_SECONDS=900`
-- cache key is normalized `mode + input`, for example `macro`, `sectors_all`, `company_NVDA`
-- `company`, `risk`, and `overheat` can use `COMPANY_CACHE_TTL_SECONDS` when a shorter TTL is desired
-- lightweight per-IP rate limiting defaults to `RATE_LIMIT_PER_MINUTE=10`
-- timeout errors return a friendly `504` response without stack traces
-- Yahoo Finance `429` / provider rate-limit failures return `503`
-- temporary provider/network failures return `503`
-
-Every analysis response includes:
-
-```json
-{
-  "ok": true,
-  "cached": false,
-  "duration_ms": 1234,
-  "timestamp_utc": "2026-06-12T00:00:00+00:00"
-}
-```
-
-Error responses use the same metadata shape:
-
-```json
-{
-  "ok": false,
-  "cached": false,
-  "duration_ms": 5000,
-  "timestamp_utc": "2026-06-12T00:00:00+00:00",
-  "error": "Market data provider is temporarily rate-limited. Please try again later."
-}
-```
-
-Expanded health check:
-
-```json
-{
-  "status": "ok",
-  "service": "market-intelligence-api",
-  "version": "v1",
-  "cache_enabled": true
-}
-```
-
-Future hooks are intentionally isolated in `api/cache.py` and `api/rate_limit.py`
-so Redis, Postgres, or background jobs can be added later without changing the
-research engine.
 
 ## Deployment
 
-The site runs on the Mac mini behind Cloudflare Tunnel; see `deploy/local/LOCAL.md` (and `deploy/LAUNCH.md` for the Oracle Cloud setup).
+The public site runs as a single Docker image (Next.js with the Python engines) on a Mac mini behind Cloudflare Tunnel. Rebuild and restart with:
 
-No database is required for the first API version. The backend returns live
-stdout reports from the existing CLI and does not store user requests.
+```bash
+deploy/local/run.sh
+```
+
+See [deploy/local/LOCAL.md](deploy/local/LOCAL.md). The Oracle Cloud setup is in [deploy/LAUNCH.md](deploy/LAUNCH.md). A weekday refresh runs at 06:00 Singapore time, after the US close.
+
+## Project notes
+
+- [PROGRESS.md](PROGRESS.md): current status and progress log (Chinese).
+- [CHAINSTOX_OPUS_HANDOFF.md](CHAINSTOX_OPUS_HANDOFF.md): the change checklist and the reasoning behind each item.
+- [CHAINSTOX_AI_MODELS_PLAN.md](CHAINSTOX_AI_MODELS_PLAN.md): how the AI roles are split.
+- [CHAINSTOX_VALUATION_METHOD_GOVERNANCE.md](CHAINSTOX_VALUATION_METHOD_GOVERNANCE.md): where each valuation assumption comes from.
+- [documentation.md](documentation.md) and [changelog.md](changelog.md): the older full reference and history.
