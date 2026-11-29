@@ -2,7 +2,7 @@
 
 ## CHAINSTOX Macro World
 
-The macro frontend is backed by a normalized research-engine integration spanning the United States, Japan, South Korea, Singapore, and the Euro Area. See [MACRO_WORLD_AUDIT.md](MACRO_WORLD_AUDIT.md) for the coverage matrix, proxy disclosures, transmission ontology, CLI examples, and known data gaps.
+The macro frontend is backed by a normalized research-engine integration spanning the United States, Japan, South Korea, Singapore, and the Euro Area.
 
 A market intelligence and valuation research system for reading how capital moves through markets.
 
@@ -129,7 +129,7 @@ Limitations and AI governance: Valuation, scoring, and constraint-claim engines 
 
 The US Inflation Pressure Engine is a forward 3–6 month framework rather than a CPI display. It connects wages, shelter and rent, services, energy, and goods pressure to the Fed reaction function, rates, liquidity, and equity valuation sensitivity. It uses public FRED series, prints explicit thresholds and unavailable-data reasons, and produces evidence-based `Easing`, `Sticky`, `Reaccelerating`, or `Mixed / Two-sided` classifications without a black-box score.
 
-The retired Private AI module and its manually maintained data are preserved under `archive/private_ai/`. They are inactive and have no CLI route.
+The retired Private AI module was removed from the working tree; it remains in git history.
 
 ## Intrinsic Valuation Engine
 
@@ -222,7 +222,7 @@ npm run dev
 
 Open `http://localhost:3000` for the integrated command center and `/macro` for the world, country, transmission, Central Bank Compass, Shadow S$NEER, and KOSPI workspaces. `GET /api/research` serves the bundled last-valid payload; `?refresh=1` requests a live Python refresh and falls back cleanly if a source fails.
 
-The complete engine audit is in `CHAINSTOX_TOOL_INVENTORY.md`; before/after frontend parity and deliberate gaps are in `CHAINSTOX_UI_COVERAGE.md`. Research calculations remain in Python. The frontend does not recreate formulas, add an LLM, or emit buy/sell recommendations.
+The engine registry is `research_capabilities.py`. Research calculations remain in Python. The frontend does not recreate formulas, add an LLM, or emit buy/sell recommendations.
 
 ## API Backend
 

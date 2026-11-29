@@ -142,7 +142,7 @@ ENGINE_INVENTORY = [
     engine(
         "private_ai", "Archived Private AI Intelligence", "ARCHIVE / EXCLUDED",
         "Historical private-AI company evidence collection.",
-        "archive/private_ai/private_ai_report.py",
+        "(removed; see git history)",
         [], ["manually maintained JSON evidence"], ["archived static evidence"],
         ["company comparison report"], ["historical"], "Inactive and unsupported", "Archived JSON",
         "NOT EXPOSED", "NOT APPROPRIATE FOR UI", [],

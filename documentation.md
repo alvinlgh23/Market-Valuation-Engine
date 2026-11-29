@@ -32,7 +32,6 @@ The model should be read like a macro strategy desk note:
 | `company_economics_fixtures.py` | Offline fixtures for 16 architecture benchmark companies. |
 | `data_sources/sec_company.py` | SEC submissions and Company Facts fallback for identity and standardized annual filing data. |
 | `README.md` | Short project overview and quick-start command list. |
-| `SKILL_PUBLIC.md` | Public Codex skill guidance for maintaining the framework. |
 | `documentation.md` | Full usage documentation. |
 | `changelog.md` | Historical record of major project changes. |
 
@@ -670,7 +669,7 @@ Structural cache files live under `.cache/company_economics/` and explicitly exc
 
 On-demand research uses `ticker -> SecurityResolver -> normalized snapshot -> classifier -> archetype registry -> evidence/constraint engine -> valuation review -> structural cache`. Research states are `NOT_ANALYZED`, `ANALYZING`, `AVAILABLE`, `PARTIAL`, `INSUFFICIENT_DATA`, `UNSUPPORTED`, `STALE`, and `FAILED`. The Yahoo/yfinance collector falls back to SEC submissions and Company Facts; missing operational KPIs remain explicit gaps.
 
-Benchmark fixtures cover PLTR, NVDA, TSM, MSFT, JPM, COST, AMD, CRM, META, WMT, BAC, CAT, XOM, LLY, V, and UBER. See `company_economics_benchmarks.md`, `COMPANY_ARCHETYPE_COVERAGE.md`, and `UNIVERSAL_COMPANY_AUDIT.md` for mechanisms, routing coverage, live validation, and limitations.
+Benchmark fixtures cover PLTR, NVDA, TSM, MSFT, JPM, COST, AMD, CRM, META, WMT, BAC, CAT, XOM, LLY, V, and UBER.
 
 ### Limitations
 
