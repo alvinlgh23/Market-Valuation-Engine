@@ -261,17 +261,21 @@ function DataConclusion({ conclusion, record }: { conclusion?: Conclusion; recor
 // before they are saved, and a scenario's value comes from the valuation page's own formula.
 type AiNote = { axis: string | null; note: string; quote: string };
 type AiScenario = { assumptions: { growth: number; margin: number; discount_rate: number }; reason: string; value: number; base_value: number; base_assumptions: { growth: number; margin: number; wacc: number } };
-type AiWriteup = { business: string; price: string; macro: string; management: Array<{ point: string; quote: string }>; scenario: AiScenario | null; model: string; date: string; source?: { form?: string | null; period?: string | null; url?: string | null } };
-type AiBlock = { review: { notes: AiNote[]; model: string; source?: { form?: string; period?: string; url?: string } } | null; writeup: AiWriteup | null; label: string };
+type AiWriteup = { business: string; price: string; macro: string; management: Array<{ point: string; quote: string }>; scenario: AiScenario | null; model: string; date: string; age_days?: number; source?: { form?: string | null; period?: string | null; url?: string | null } };
+type AiBlock = { review: { notes: AiNote[]; model: string; date?: string; age_days?: number; source?: { form?: string; period?: string; url?: string } } | null; writeup: AiWriteup | null; label: string };
 
 function pctText(value: number) { return `${(value * 100).toFixed(1)}%`; }
 
 function AiReading({ ai, currency }: { ai?: AiBlock | null; currency?: string }) {
   if (!ai || (!ai.writeup && !ai.review?.notes?.length)) return null;
   const w = ai.writeup;
+  // Saved results stay up to four days (weekends, a missed refresh); say when one is not from today.
+  const older = w?.age_days ? w.date : ai.review?.age_days ? ai.review.date : undefined;
+  const written = older ? shortDate(older) : null;
   const money = (value: number) => `${currency && currency !== "USD" ? `${currency} ` : "$"}${value.toFixed(2)}`;
   return <section className="jc-ai" aria-label="AI write-up">
     <header><h3>AI write-up</h3><span className="jc-ai-badge">Not counted in any reading</span></header>
+    {written ? <p className="jc-ai-age">Written {written}, from that day&apos;s card; today&apos;s refresh has not replaced it yet.</p> : null}
     {w ? <>
       <p><b>Business.</b> {w.business}</p>
       <p><b>Price.</b> {w.price}</p>

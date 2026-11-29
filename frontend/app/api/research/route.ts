@@ -193,8 +193,10 @@ async function handleGet(request: NextRequest) {
     // P20 item 6: `start=1` starts today's background refresh if it has not run; otherwise this only reports progress.
     // Only the owner (or the cron, with the key) starts it; a visitor's page asks with start=1 too and gets the status.
     const start = request.nextUrl.searchParams.get("start") === "1" && isOwner(request);
+    // `scheduled=1` (the cron after the US close) repeats a refresh an earlier start already made today.
+    const scheduled = start && request.nextUrl.searchParams.get("scheduled") === "1";
     try {
-      return NextResponse.json({ status: "OK", refresh: await runPythonJson<Record<string, unknown>>(["-B", "daily_refresh.py", start ? "--start" : "--status"], 30_000) });
+      return NextResponse.json({ status: "OK", refresh: await runPythonJson<Record<string, unknown>>(["-B", "daily_refresh.py", ...(start ? ["--start", ...(scheduled ? ["--scheduled"] : [])] : ["--status"])], 30_000) });
     } catch (error) {
       return NextResponse.json({ status: "FAILED", runtime_error: runtimeError(error), error: runtimeError(error).message }, { status: 502 });
     }

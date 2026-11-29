@@ -36,4 +36,7 @@ WORKDIR /app/frontend
 EXPOSE 3000
 HEALTHCHECK --interval=60s --timeout=10s --start-period=60s CMD curl -fsS http://127.0.0.1:3000/api/owner >/dev/null || exit 1
 ENTRYPOINT ["/usr/bin/tini", "--"]
-CMD ["npx", "next", "start", "-H", "0.0.0.0", "-p", "3000"]
+# Owner 2026-11-30: every start of the app (a deploy, a restart) asks for today's daily refresh once the site answers,
+# so the AI write-ups are made without waiting for the schedule. daily_refresh.py --start does nothing when today's run
+# is done or running, and starts again a run that a restart cut off.
+CMD ["sh", "-c", "(for i in $(seq 1 60); do sleep 10; if curl -fsS http://127.0.0.1:3000/api/owner >/dev/null 2>&1; then python3 -B /app/engine/daily_refresh.py --start >/dev/null 2>&1; break; fi; done) & exec npx next start -H 0.0.0.0 -p 3000"]

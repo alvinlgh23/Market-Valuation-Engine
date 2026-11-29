@@ -159,4 +159,4 @@ def load_writeup(ticker: str, today: dt.date | None = None, directory: Path = WR
         result = json.loads((directory / f"{ticker.upper()}.json").read_text())
     except (OSError, ValueError):
         return None
-    return result if result.get("date") == (today or dt.date.today()).isoformat() and result.get("status") == "OK" else None
+    return ai_checks.recent_saved(result, today or dt.date.today()) if result.get("status") == "OK" else None

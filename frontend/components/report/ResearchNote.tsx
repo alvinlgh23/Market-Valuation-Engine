@@ -218,7 +218,7 @@ export function ResearchNote({ data }: { data: ReportData }) {
       {str(writeup.macro) ? <p><b>Macro.</b> {String(writeup.macro)}</p> : null}
       {arr(writeup.management).map((raw, i) => { const m = obj(raw); return <figure className="ib-quote" key={`m${i}`}><p>{str(m.point)}</p><blockquote>&ldquo;{str(m.quote)}&rdquo;</blockquote></figure>; })}
       {arr(review.notes).map((raw, i) => { const n = obj(raw); return <figure className="ib-quote" key={`r${i}`}><p><b>Filing review.</b> {str(n.note)}</p><blockquote>&ldquo;{str(n.quote)}&rdquo;</blockquote></figure>; })}
-      <p className="ib-src">Written by {[str(writeup.model), str(review.model)].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(" and ")}. Quotes are checked word for word against the company&apos;s {str(pick(review, "source", "form")) ?? str(pick(writeup, "source", "form")) ?? "filing"}; every number is checked against this note&apos;s data.</p>
+      <p className="ib-src">Written by {[str(writeup.model), str(review.model)].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(" and ")}{num(writeup.age_days) || num(review.age_days) ? ` on ${str(writeup.date) ?? str(review.date)}, from that day's data` : ""}. Quotes are checked word for word against the company&apos;s {str(pick(review, "source", "form")) ?? str(pick(writeup, "source", "form")) ?? "filing"}; every number is checked against this note&apos;s data.</p>
     </section> : null}
 
     {/* ---------------- Risks ---------------- */}

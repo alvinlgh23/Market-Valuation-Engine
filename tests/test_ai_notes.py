@@ -179,3 +179,16 @@ def test_a_rejected_writeup_gets_one_retry_with_the_reason(tmp_path):
     gw = SequenceGateway([bad, None])                           # no calls left today: the card keeps its rule-built sentences
     result = cw.write(copy.deepcopy(CARD), gateway=gw, source=SOURCE, today=TODAY, directory=tmp_path / "x")
     assert result["status"] == "REJECTED" and result["attempts"] == 1
+
+
+def test_saved_ai_results_stay_four_days_and_say_how_old(tmp_path):
+    # Owner report 2026-11-30: a weekend (no refresh) and a cut-off run made every write-up disappear.
+    cw.write(copy.deepcopy(CARD), gateway=FakeGateway(good_writeup()), source=SOURCE, today=TODAY, directory=tmp_path / "w")
+    fr.review(copy.deepcopy(CARD), gateway=FakeGateway({"notes": []}), source=SOURCE, today=TODAY, directory=tmp_path / "r")
+    later = TODAY + dt.timedelta(days=3)
+    assert cw.load_writeup("META", TODAY, tmp_path / "w")["age_days"] == 0
+    assert cw.load_writeup("META", later, tmp_path / "w")["age_days"] == 3
+    assert fr.load_review("META", later, tmp_path / "r")["age_days"] == 3
+    assert cw.load_writeup("META", TODAY + dt.timedelta(days=5), tmp_path / "w") is None
+    assert fr.load_review("META", TODAY + dt.timedelta(days=5), tmp_path / "r") is None
+    assert cw.load_writeup("META", TODAY - dt.timedelta(days=1), tmp_path / "w") is None   # dated in the future

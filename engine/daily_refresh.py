@@ -158,6 +158,15 @@ def ai_for_card(card: dict[str, Any], today: dt.date) -> dict[str, Any]:
     import company_verdict as cv
     from company_writeup import write
     from filing_reviewer import review
+    from company_writeup import load_writeup
+    from filing_reviewer import load_review
+    # A second run on the same day (a restart, the after-close run) keeps write-ups already made today instead of
+    # spending the models' daily limits again.
+    saved_review, saved_writeup = load_review(card["ticker"], today), load_writeup(card["ticker"], today)
+    if saved_writeup and saved_writeup.get("age_days") == 0 and saved_review and saved_review.get("age_days") == 0:
+        cv.attach_ai(card, today)
+        cv.save_verdict_cache(card["ticker"], card)
+        return {"review": saved_review.get("status"), "writeup": "KEPT"}
     notes = review(card, today=today)
     writeup = write(card, review=notes if notes.get("status") == "OK" else None, today=today)
     cv.attach_ai(card, today)
@@ -165,10 +174,29 @@ def ai_for_card(card: dict[str, Any], today: dt.date) -> dict[str, Any]:
     return {"review": notes.get("status"), "writeup": writeup.get("status")}
 
 
-def start(today: dt.date | None = None, directory: Path = DAILY) -> dict[str, Any]:
-    """Start today's refresh in the background unless it is done or running. Returns the status."""
+# Owner 2026-11-30: write-ups must appear without waiting for the schedule. The refresh container now also asks for a
+# refresh each time the stack starts (a deploy, a restart, the Mac waking up): that start is skipped when today's run
+# is done or running, and restarts a run a restart cut off. The weekday run after the US close is "scheduled": it runs
+# even when an earlier start already refreshed today, unless a run has already started after the close.
+US_CLOSE_UTC = dt.time(21, 0)
+
+
+def _started_after_close(status: dict[str, Any], now: dt.datetime) -> bool:
+    try:
+        started = dt.datetime.fromisoformat(str(status.get("started_at")))
+    except ValueError:
+        return False
+    close = dt.datetime.combine(now.astimezone(dt.timezone.utc).date(), US_CLOSE_UTC, tzinfo=dt.timezone.utc)
+    return started.astimezone(dt.timezone.utc) >= close
+
+
+def start(today: dt.date | None = None, directory: Path = DAILY, *, scheduled: bool = False,
+          now: dt.datetime | None = None) -> dict[str, Any]:
+    """Start today's refresh in the background unless it is running or done (for a scheduled start: done after the
+    US close). Returns the status."""
     status = current_status(today, directory)
-    if status["fresh"]:
+    now = now or dt.datetime.now(dt.timezone.utc)
+    if status["fresh"] and (status.get("state") == "RUNNING" or not scheduled or _started_after_close(status, now)):
         return status
     directory.mkdir(parents=True, exist_ok=True)
     with (directory / LOG.name).open("a") as log:
@@ -187,12 +215,13 @@ def main(argv: list[str] | None = None) -> int:
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--status", action="store_true", help="print the refresh status as JSON")
     group.add_argument("--start", action="store_true", help="start today's refresh in the background if needed")
+    parser.add_argument("--scheduled", action="store_true", help="with --start: the after-close run, which repeats a refresh made earlier today")
     group.add_argument("--run", action="store_true", help="run the refresh in this process")
     args = parser.parse_args(argv)
     if args.status:
         print(json.dumps(current_status()))
     elif args.start:
-        print(json.dumps(start()))
+        print(json.dumps(start(scheduled=args.scheduled)))
     else:
         began = time.time()
         try:

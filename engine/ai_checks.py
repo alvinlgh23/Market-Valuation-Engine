@@ -7,6 +7,8 @@
 """
 from __future__ import annotations
 
+import datetime as dt
+
 import json
 import math
 import re
@@ -155,3 +157,22 @@ def compares_capex_with_fcf(text: str) -> bool:
 def raw_fractions(text: str) -> list[str]:
     """Numbers written with three or more decimals (e.g. 0.2010495193572855): copied raw from the data, unreadable."""
     return [m.group(0).strip() for m in NUMBER.finditer(text or "") if (_parse(m.group(0)) or (0, 0, ""))[1] >= 3]
+
+
+# Owner report 2026-11-30: the write-ups vanished. Pages used to show only a result dated today, but the daily refresh
+# runs on weekdays at 22:00 UTC and one run was cut off by a redeploy, so from Saturday until the next run every company
+# lost its write-up. A saved result now stays on the page for MAX_AI_AGE_DAYS and says when it was written.
+MAX_AI_AGE_DAYS = 4
+
+
+def recent_saved(result: Any, today: dt.date) -> dict[str, Any] | None:
+    """A saved AI result dated within MAX_AI_AGE_DAYS before `today`, with its `age_days`; otherwise None."""
+    if not isinstance(result, dict):
+        return None
+    try:
+        written = dt.date.fromisoformat(str(result.get("date")))
+    except ValueError:
+        return None
+    age = (today - written).days
+    return {**result, "age_days": age} if 0 <= age <= MAX_AI_AGE_DAYS else None
+

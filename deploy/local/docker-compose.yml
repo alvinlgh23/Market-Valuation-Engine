@@ -23,9 +23,11 @@ services:
     mem_limit: 4g
     networks: [chainstox]
 
-  # Daily refresh on weekdays 22:00 UTC (06:00 Singapore, after the US close), the same schedule as the server cron.
-  # Runs inside compose so it moves with the stack. If the Mac is asleep at that time, the run is missed and the next
-  # page open shows the older data date; the owner can press Refresh after signing in.
+  # Daily refresh on weekdays after the US close. (The app itself also asks for today's refresh each time it starts;
+  # see the Dockerfile CMD. That start does nothing when today's run is done or running.)
+  # - Weekdays 22:00 UTC (06:00 Singapore), retried every 30 minutes to 23:30 in case the Mac was asleep: the
+  #   "scheduled" run repeats an earlier refresh from the same day, so cards and write-ups use that day's close. Once a
+  #   run has started after the close, the retries do nothing. Write-ups already made today are kept, not rewritten.
   refresh:
     image: alpine:3.20
     restart: unless-stopped
@@ -37,7 +39,7 @@ services:
       - |
         apk add --no-cache curl >/dev/null
         # The key is written into the crontab here, because cron jobs do not inherit the container's environment.
-        echo "0 22 * * 1-5 curl -fsS -m 60 -H \"x-chainstox-key: $$CHAINSTOX_OWNER_KEY\" \"http://app:3000/api/research?action=daily-refresh&start=1\"" > /etc/crontabs/root
+        echo "0,30 22-23 * * 1-5 curl -fsS -m 60 -H \"x-chainstox-key: $$CHAINSTOX_OWNER_KEY\" \"http://app:3000/api/research?action=daily-refresh&start=1&scheduled=1\"" > /etc/crontabs/root
         chmod 600 /etc/crontabs/root
         exec crond -f -l 6
     mem_limit: 64m
