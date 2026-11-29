@@ -14,7 +14,7 @@ const { integrateSectorEngineRows } = await import(sectorUrl);
 const { reconcileResearchResponse } = await import(await moduleUrl("research-response.ts"));
 const { dashboardStateStrip, marketLeadershipSummary } = await import(await moduleUrl("dashboard-orchestration.ts", { '"./market-research"': JSON.stringify(sectorUrl) }));
 // Exact response captured from the normal dev server before this repair.
-const response = JSON.parse(await fs.readFile(new URL("../artifacts/runtime-reconciliation/before-api.json", import.meta.url), "utf8"));
+const response = JSON.parse(await fs.readFile(new URL("../../tests/fixtures/runtime-reconciliation-api.json", import.meta.url), "utf8"));
 const rows = response.data.modules.core_market.payload.sectors;
 assert.equal(rows.length, 34);
 const mapped = integrateSectorEngineRows(rows, "CACHED");
