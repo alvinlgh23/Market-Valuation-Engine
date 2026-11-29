@@ -30,6 +30,17 @@
 
 ## 进度日志
 
+### 2026-11-28：上线准备（Oracle Cloud Always Free，owner 批准）
+
+- **owner key**（`frontend/lib/access.ts`）：服务器设置 `CHAINSTOX_OWNER_KEY` 后，改自选股、启动每日刷新、强制刷新（refresh=1）、强制重建公司/估值只有 owner 能做；owner 在 `/owner` 登录一次（cookie 只存 key 的哈希，30 天），每日 cron 用请求头带 key。Mac 上没设 key 时一切照旧（开放模式）。
+- **访客限制**：新分析（新公司页、实时判断卡、估值、PDF 报告）每位访客每小时 12 次、全站每天 300 次，同时最多 2 个；读取已存数据同时最多 4 个，排队上限之外回「服务器忙」。已保存的页面不受限。新测试 `scripts/access-test.mjs`（`npm run test:access`）。
+- **部署文件**：`Dockerfile`（Python 3.13 + Node 22 + Chromium）、`.dockerignore`、`requirements-runtime.txt`（引擎真实用到的包，按本机版本固定；旧的 `requirements.txt` 不动）、`deploy/`（docker-compose + Caddy 自动 HTTPS、env 模板、服务器初始化脚本、部署脚本、每日刷新和每周备份 cron、`deploy/LAUNCH.md` 中文上线步骤）。
+- **构建在服务器上进行**：部署脚本只把源代码（约 14 MB，已确认不含任何 key 和已存数据）发到服务器构建。原因：Mac 硬盘几乎满了（构建时只剩约 746 MB，Docker 报磁盘 I/O 错误），已停掉 Colima。
+- `package-lock.json` 补齐了缺失的可选依赖条目（npm ci 在 Linux 上要求），本机已装的包版本没变；Docker 构建阶段固定用 npm 11.6.2（和 Mac 一样）。
+- 已验证：网站构建阶段在 Docker 里通过；运行阶段装到 Chromium 时因 Mac 磁盘满失败，整个镜像还没完整跑过，第一次在服务器上部署时验证。
+- 测试：Python 487 通过，tsc、lint 干净，前端规则测试（含新的 access）通过。
+
+
 ### 2026-11-27：韩国利率、基金误判、旧样式清理（owner 批准）
 
 - **韩国利率**：FRED 上韩国央行基准利率的 OECD 序列（IRSTCB01KRM156N）已不存在；改用韩国隔夜拆借利率月均值（IRSTCI01KRM156N，韩国央行把这个利率引导到基准利率上），2026 年 10 月 3.03%，12 个月 +0.51 点。每日刷新的市场价格一步顺带更新（下载失败保留旧文件）；韩国卡片和侧栏显示「Call rate 3.03% (Oct 2026)」，并注明不是公布的基准利率、不是央行政策模型。新测试 `tests/test_korea_call_rate.py`。

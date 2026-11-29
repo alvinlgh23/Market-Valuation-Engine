@@ -3,3 +3,7 @@ fragility.breadth_proxy,2026-11-23,0.01659558566977859,,Python core market engin
 fragility.consumer_sentiment,2026-11-23,48.0,,Python core market engine,LIVE,2026-11-24T13:38:27+08:00
 fragility.ism_pmi,2026-11-23,47.9,,Python core market engine,LIVE,2026-11-24T13:38:27+08:00
 fragility.label,2026-11-23,,Elevated,Python core market engine,LIVE,2026-11-24T13:38:27+08:00
+fragility.breadth_proxy,2026-11-25,0.04736612921101524,,Python core market engine,LIVE,2026-11-27T12:22:45+08:00
+fragility.consumer_sentiment,2026-11-25,48.0,,Python core market engine,LIVE,2026-11-27T12:22:45+08:00
+fragility.ism_pmi,2026-11-25,47.9,,Python core market engine,LIVE,2026-11-27T12:22:45+08:00
+fragility.label,2026-11-25,,Elevated,Python core market engine,LIVE,2026-11-27T12:22:45+08:00

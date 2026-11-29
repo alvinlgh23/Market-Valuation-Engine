@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { CompareNumbers, TodayHolding, TodayPayload } from "./today-model";
+import { watchlistFile } from "./stored";
 
 // Today's per-holding read: only the stored judgment cards (.cache/verdicts) and the track record. No network, no
 // Python, nothing recalculated - each field is copied from what the card's fixed rules and checked AI review stored.
@@ -77,7 +78,7 @@ function pick(source: unknown, ...keys: string[]): unknown {
 }
 
 export async function loadToday(): Promise<TodayPayload> {
-  const list = await readJson(path.join(ROOT, "data", "watchlist.json"));
+  const list = await readJson(watchlistFile());
   const tickers = arr(list?.tickers).map(String).filter((t) => /^[A-Z0-9.^=-]{1,12}$/.test(t));
   const cards = await Promise.all(tickers.map((t) => readJson(path.join(ROOT, ".cache", "verdicts", `${t}.json`))));
   const track = await readJson(path.join(ROOT, "data", "history", "track_record.json"));

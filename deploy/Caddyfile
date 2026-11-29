@@ -1,0 +1,14 @@
+# HTTPS for the site. CHAINSTOX_DOMAIN is your domain, or the free <ip-with-dashes>.sslip.io name until you have one.
+{$CHAINSTOX_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:3000 {
+		header_up X-Forwarded-For {remote_host}
+		header_up -CF-Connecting-IP
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}

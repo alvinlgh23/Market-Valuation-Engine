@@ -204,14 +204,17 @@ export function WatchlistTable() {
   const refreshNote = refreshLine(refresh);
   const refreshing = refresh?.state === "RUNNING";
 
+  /** Saves the list; false (rows restored, reason shown) when it was refused, e.g. a visitor (owner-only, 403). */
   const saveList = async (tickers: string[], previous: SummaryRow[]) => {
     try {
       const response = await fetch("/api/research", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "watchlist-set", tickers }) });
       const body = await response.json();
-      if (!response.ok || body.status !== "OK") throw new Error((body.errors ?? ["Couldn't save the list."]).join(" "));
+      if (!response.ok || body.status !== "OK") throw new Error(body.error ?? (body.errors ?? ["Couldn't save the list."]).join(" "));
       resetWatchlistLoaders();
+      return true;
     } catch (failure) {
       setRows(previous); setToast({ text: failure instanceof Error ? failure.message : "Couldn't save the list." });
+      return false;
     }
   };
 
@@ -227,7 +230,7 @@ export function WatchlistTable() {
     if (!rows || rows.some((row) => row.ticker === ticker)) return;
     const previous = rows, next: SummaryRow[] = [...rows, { ticker, last_card: null, axes: {}, changed: [] }];
     setRows(next);
-    void saveList(next.map((row) => row.ticker), previous).then(() => hydrateTicker(ticker));
+    void saveList(next.map((row) => row.ticker), previous).then((saved) => { if (saved) void hydrateTicker(ticker); });
     setToast({ text: `Added ${ticker} — reading filings & valuation in background…` });
   };
 

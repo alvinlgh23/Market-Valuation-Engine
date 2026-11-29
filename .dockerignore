@@ -1,0 +1,27 @@
+# Secrets never enter the image: keys are passed as environment variables on the server.
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example
+
+# State lives on the server's disk (deploy/docker-compose.yml mounts it), not in the image.
+.cache
+data/history
+data/watchlist.json
+
+# Version control, virtualenvs, build output, screenshots and documents
+.git
+**/.git
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.DS_Store
+frontend/node_modules
+frontend/.next
+frontend/artifacts
+frontend/tsconfig.tsbuildinfo
+*.docx
+CHAINSTOX_WHITEPAPER*
+tests
+deploy

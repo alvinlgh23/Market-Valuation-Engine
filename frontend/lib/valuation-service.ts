@@ -1,5 +1,7 @@
 import { runPythonJson, runtimeError, PythonRuntimeError } from "./python-runtime";
 import type { ValuationReport } from "./valuation-research";
+import { guardWork, type HeaderSource } from "./access";
+import { hasSavedResearch } from "./stored";
 
 const TICKER = /^[A-Z][A-Z0-9.-]{0,9}$/;
 const CACHE_MS = 15 * 60 * 1000;
@@ -51,6 +53,15 @@ function overrideArgs(overrides: ValuationOverrides) {
   return args;
 }
 
+/** A valid ticker whose valuation (with these overrides) is still in the 15-minute memory cache: answering costs nothing. */
+export function valuationIsCached(tickerInput: string, overrides: ValuationOverrides = {}) {
+  const ticker = tickerInput.trim().toUpperCase();
+  const cached = cache.get(`${ticker}:${JSON.stringify(overrides || {})}`);
+  return Boolean(cached && Date.now() - cached.at < CACHE_MS);
+}
+
+export function validValuationTicker(tickerInput: string) { return TICKER.test(tickerInput.trim().toUpperCase()); }
+
 export async function analyzeValuation(tickerInput: string, options: { refresh?: boolean; overrides?: ValuationOverrides } = {}): Promise<ValuationResult> {
   const ticker = tickerInput.trim().toUpperCase();
   if (!TICKER.test(ticker)) return { status: "UNSUPPORTED_SECURITY", report: null, meta: { data_state: "UNAVAILABLE", source: "VALIDATION", error: "Enter a valid ticker symbol." } };
@@ -85,4 +96,16 @@ export async function analyzeValuation(tickerInput: string, options: { refresh?:
   })();
   inflight.set(cacheKey, task);
   return task;
+}
+
+/** The valuation as a visitor asks for it: free when it is invalid (answered without Python), in the memory cache or
+ *  for a saved company; a counted build only for a company the site has not saved. A forced refresh is owner-only
+ *  (checked by the caller) and runs in a build slot. */
+export async function guardedValuation(request: HeaderSource, tickerInput: string, options: { refresh?: boolean; overrides?: ValuationOverrides } = {}) {
+  const run = () => analyzeValuation(tickerInput, options);
+  let inputOk = validValuationTicker(tickerInput);
+  if (inputOk) { try { overrideArgs(options.overrides || {}); } catch { inputOk = false; } }
+  if (!inputOk || (!options.refresh && valuationIsCached(tickerInput, options.overrides))) return run();
+  const saved = !options.refresh && await hasSavedResearch(tickerInput);
+  return guardWork(request, saved, run);
 }

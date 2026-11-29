@@ -3769,3 +3769,8 @@ risk.coverage,2026-11-23,1.0,,Python core market engine,LIVE,2026-11-24T13:38:27
 risk.published_regime,2026-11-23,,Narrow Leadership Unwind,Python core market engine,LIVE,2026-11-24T13:38:27+08:00
 risk.regime,2026-11-23,,Narrow Leadership Unwind,Python core market engine,LIVE,2026-11-24T13:38:27+08:00
 risk.supporting_evidence,2026-11-23,7.0,,Python core market engine,LIVE,2026-11-24T13:38:27+08:00
+risk.conflicting_evidence,2026-11-25,0.0,,Python core market engine,LIVE,2026-11-27T12:22:45+08:00
+risk.coverage,2026-11-25,1.0,,Python core market engine,LIVE,2026-11-27T12:22:45+08:00
+risk.published_regime,2026-11-25,,Narrow Leadership Unwind,Python core market engine,LIVE,2026-11-27T12:22:45+08:00
+risk.regime,2026-11-25,,Narrow Leadership Unwind,Python core market engine,LIVE,2026-11-27T12:22:45+08:00
+risk.supporting_evidence,2026-11-25,7.0,,Python core market engine,LIVE,2026-11-27T12:22:45+08:00

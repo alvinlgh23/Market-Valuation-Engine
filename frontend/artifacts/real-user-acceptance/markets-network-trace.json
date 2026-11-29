@@ -2,30 +2,42 @@
   {
     "route": "/markets",
     "stage": "server HTML",
-    "coreSnapshotId": "ea1f3660b07fe36c",
+    "coreSnapshotId": "c06466a204c5e1b3",
     "sectorRows": 34
   },
   {
-    "request": "http://192.168.0.105:3000/api/research?scope=full",
+    "request": "http://localhost:3010/api/research?scope=full",
+    "status": 200
+  },
+  {
+    "request": "http://localhost:3010/api/research?action=watchlist-today",
     "status": 200
   },
   {
     "route": "/markets",
     "stage": "normal browser",
-    "sectorRows": 34
+    "sectorRows": 11
   },
   {
-    "request": "http://192.168.0.105:3000/api/research?scope=full",
+    "request": "http://localhost:3010/api/research?scope=full",
+    "status": 200
+  },
+  {
+    "request": "http://localhost:3010/api/research?action=watchlist-today",
     "status": 200
   },
   {
     "route": "/markets?sector=semiconductors",
-    "observationDate": "2026-11-04",
+    "observationDate": "2026-11-25",
     "source": "Yahoo Finance / Python sector engine",
-    "relativeStrength6m": -0.11980533956958384
+    "relativeStrength6m": -0.24685591635043247
   },
   {
-    "request": "http://192.168.0.105:3000/api/research?scope=full",
+    "request": "http://localhost:3010/api/research?scope=full",
+    "status": 200
+  },
+  {
+    "request": "http://localhost:3010/api/research?action=watchlist-today",
     "status": 200
   }
 ]

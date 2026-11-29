@@ -1,0 +1,50 @@
+# CHAINSTOX hosted on the owner's Mac (OrbStack) behind Cloudflare Tunnel, until it moves to a server (2026-11-28).
+# Same image as the Oracle launch; only the front door differs: cloudflared instead of Caddy, so no router port is
+# opened and the home IP is never published. cloudflared runs on the Mac itself (Homebrew system service) and sends
+# chainstox.alvin-lim.com to http://localhost:3100. Lives in ~/chainstox-local (deploy/local/run.sh copies it there).
+name: chainstox
+
+services:
+  app:
+    image: chainstox:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      CHAINSTOX_WATCHLIST: /app/state/watchlist.json
+    # Only what the site writes is mounted: the cache, the signal history and the owner's watchlist (own folder,
+    # CHAINSTOX_WATCHLIST). The reference files in data/ come with the image, so code updates reach them.
+    volumes:
+      - ./state/cache:/app/.cache
+      - ./state/data/history:/app/data/history
+      - ./state/settings:/app/state
+    ports:
+      - "127.0.0.1:3100:3000"   # this Mac only: cloudflared and the owner's browser; never the LAN or the internet
+    mem_limit: 4g
+    networks: [chainstox]
+
+  # Daily refresh on weekdays 22:00 UTC (06:00 Singapore, after the US close), the same schedule as the server cron.
+  # Runs inside compose so it moves with the stack. If the Mac is asleep at that time, the run is missed and the next
+  # page open shows the older data date; the owner can press Refresh after signing in.
+  refresh:
+    image: alpine:3.20
+    restart: unless-stopped
+    depends_on: [app]
+    env_file: .env
+    command:
+      - sh
+      - -c
+      - |
+        apk add --no-cache curl >/dev/null
+        # The key is written into the crontab here, because cron jobs do not inherit the container's environment.
+        echo "0 22 * * 1-5 curl -fsS -m 60 -H \"x-chainstox-key: $$CHAINSTOX_OWNER_KEY\" \"http://app:3000/api/research?action=daily-refresh&start=1\"" > /etc/crontabs/root
+        chmod 600 /etc/crontabs/root
+        exec crond -f -l 6
+    mem_limit: 64m
+    networks: [chainstox]
+
+# Its own network, apart from the other containers on this Mac (Vaultwarden, Immich…). The tunnel's only route is
+# localhost:3100; keep it that way in the Cloudflare dashboard.
+networks:
+  chainstox:
+    name: chainstox
