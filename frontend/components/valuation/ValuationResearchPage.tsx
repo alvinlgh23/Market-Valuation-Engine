@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import { computeInteractiveFairValue } from "../../lib/what-if.mjs";
-import { useEffect, useMemo, useState } from "react";
-import { loadCompanyCard } from "../../lib/company-card";
+import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { CompanyEconomicsPayload } from "../../lib/company-economics-types";
-import { adaptCompanyEconomics, humanize } from "../../lib/companyEconomicsAdapter";
+import { humanize } from "../../lib/companyEconomicsAdapter";
 import {
   assumption,
   baseAssumptions,
@@ -20,6 +19,7 @@ import {
 } from "../../lib/valuation-research";
 import { ResearchShell, type ResearchDataState } from "../research/ResearchShell";
 import { fairValueCoordinates } from "../../lib/fair-value-scale.mjs";
+import { headlineReverse, PriceAssumesFlow, ValuationOverviewFlow, valuationFacts } from "./ValuationFlow";
 
 function moneyFormatter(currency?: string) {
   const prefix = !currency || currency === "USD" ? "$" : `${currency} `;
@@ -72,9 +72,6 @@ function ViewNav({ ticker, view, fixture }: { ticker: string; view: ValuationVie
   return <nav className="valuation-view-nav" aria-label="Valuation views">{views.map(([key, label]) => { const query = new URLSearchParams(params.toString()); query.set("view", key); query.delete("refresh"); if (fixture) query.set("fixture", "1"); return <Link className={view === key ? "active" : ""} href={`/valuation/${ticker}?${query}`} key={key}>{label}</Link>; })}</nav>;
 }
 
-function headlineReverse(report: ValuationReport): Record<string, unknown> {
-  return report.fair_value?.method === "PHASED" && report.fair_value.reverse_dcf ? report.fair_value.reverse_dcf : report.reverse_dcf;
-}
 
 // P20 item 12: lead with what the price assumes, the same reading as the company card; the bear/base/bull
 // range is the model's output under fixed assumptions and is shown second, not as a target.
@@ -95,7 +92,7 @@ const RANGE_WORDS: Record<string, string> = {
 };
 
 /** Exact replica of intrinsic_valuation.py _dcf / _dcf_extended for instant 60fps interactive slider feedback. */
-export function InteractiveValuationSandbox({ report }: { report: ValuationReport }) {
+export function InteractiveValuationSandbox({ report, inFlow = false }: { report: ValuationReport; inFlow?: boolean }) {
   const money = moneyFormatter(report.company.currency);
   const baseGrowth = assumption(report, "year_1_revenue_growth")?.value;
   const baseMargin = assumption(report, "year_5_fcff_margin")?.value;
@@ -121,6 +118,7 @@ export function InteractiveValuationSandbox({ report }: { report: ValuationRepor
   const price = report.company.current_market_price;
   const revSolved = Number(headlineReverse(report).required_year_1_revenue_growth);
   const canSnapToPrice = Number.isFinite(revSolved) && revSolved >= -0.15 && revSolved <= 0.55;
+  const fiscalGrowth = valuationFacts(report).fiscalYear;
 
   // Calibrate unit factor so default sliders match report's exact base value (handles ADR / rounding seamlessly).
   const scenariosAvailable = hasScenarios(report);
@@ -143,17 +141,22 @@ export function InteractiveValuationSandbox({ report }: { report: ValuationRepor
   const deltaVsPrice = simulated != null && price && price > 0 ? simulated / price - 1 : null;
 
   return (
-    <section className="valuation-sandbox" aria-label="Interactive valuation sandbox">
+    <section className={`valuation-sandbox${inFlow ? " vf-sandbox" : ""}`} id="what-if" aria-label="What if">
       <header>
-        <div>
+        {inFlow ? <div /> : <div>
           <span>What if</span>
           <h2>Test what the share price requires</h2>
           <p>Drag any assumption to see how model value compares with today&apos;s market price ({money(price)}). Baseline report figures remain untouched.</p>
-        </div>
+        </div>}
         <div className="sandbox-presets">
           {canSnapToPrice ? (
             <button type="button" onClick={() => { setGrowth(revSolved); setMargin(defaultMargin); setWacc(defaultWacc); }}>
-              Match share price ({pct(revSolved)} Y1)
+              Growth that matches today&apos;s price ({pct(revSolved)})
+            </button>
+          ) : null}
+          {fiscalGrowth != null && Math.abs(fiscalGrowth - defaultGrowth) > 0.005 ? (
+            <button type="button" onClick={() => { setGrowth(fiscalGrowth); setMargin(defaultMargin); setWacc(defaultWacc); }}>
+              Growth as in the latest fiscal year ({pct(fiscalGrowth)})
             </button>
           ) : null}
           <button type="button" onClick={() => setWacc(Math.max(0.055, defaultWacc - 0.01))}>
@@ -171,33 +174,33 @@ export function InteractiveValuationSandbox({ report }: { report: ValuationRepor
           <label>
             <div><span>First-year sales growth</span><strong>{pct(growth)}</strong></div>
             <input type="range" min={-0.10} max={0.55} step={0.005} value={growth} onChange={(e) => setGrowth(Number(e.target.value))} />
-            <small>Model default: {pct(defaultGrowth)}{Number.isFinite(observedGrowth) ? ` · Observed 12M: ${pct(observedGrowth)}` : ""}</small>
+            <small>Model: {pct(defaultGrowth)}, slowing to {pct(terminal)} by year {extWeight > 0 ? 10 : 5}{Number.isFinite(observedGrowth) ? ` · last 12 months: ${pct(observedGrowth)}` : ""}</small>
           </label>
           <label>
             <div><span title="Free cash flow to the firm as a share of sales">Long-run cash-flow margin</span><strong>{pct(margin)}</strong></div>
             <input type="range" min={0.04} max={0.55} step={0.005} value={margin} onChange={(e) => setMargin(Number(e.target.value))} />
-            <small>Model default: {pct(defaultMargin)} · Current: {pct(currentMargin)}</small>
+            <small>Model: {pct(defaultMargin)} by year {extWeight > 0 ? 10 : 5} · latest fiscal year: {pct(currentMargin)}</small>
           </label>
           <label>
             <div><span title="Weighted average cost of capital">Discount rate</span><strong>{pct(wacc)}</strong></div>
             <input type="range" min={Math.max(terminal + 0.01, 0.055)} max={0.16} step={0.0025} value={wacc} onChange={(e) => setWacc(Number(e.target.value))} />
-            <small>Model default: {pct(defaultWacc)} (4.5% extra return asked of stocks) · Long-run growth: {pct(terminal)}</small>
+            <small>Model: {pct(defaultWacc)} (includes a fixed 4.5% extra return asked of stocks) · long-run growth {pct(terminal)}</small>
           </label>
         </div>
         <div className="sandbox-result">
-          <span>{isModified ? "MODEL VALUE WITH YOUR ASSUMPTIONS" : "MODEL VALUE WITH ITS OWN ASSUMPTIONS"}</span>
+          <span>{isModified ? "MODEL VALUE WITH YOUR ASSUMPTIONS" : "MODEL VALUE, MIDDLE CASE"}</span>
           <strong>{money(simulated)}</strong>
           {price != null && deltaVsPrice != null ? (
-            <p className="neutral">Today&apos;s price is {money(price)}. {Math.abs(deltaVsPrice) < 0.02 ? "These assumptions roughly reproduce it." : `These assumptions give a ${deltaVsPrice >= 0 ? "higher" : "lower"} value; ask which assumption the market disagrees with, not how far the price “should” move.`}</p>
+            <p className="neutral">Today&apos;s price is {money(price)}. {Math.abs(deltaVsPrice) < 0.02 ? "These assumptions roughly reproduce it." : inFlow ? `These assumptions give a value ${pct(Math.abs(deltaVsPrice))} ${deltaVsPrice >= 0 ? "above" : "below"} it.` : `These assumptions give a ${deltaVsPrice >= 0 ? "higher" : "lower"} value; ask which assumption the market disagrees with, not how far the price “should” move.`}</p>
           ) : null}
-          <small>{extWeight > 0 ? `Uses ${Math.round(extWeight * 100)}% 10-year / ${Math.round((1 - extWeight) * 100)}% 5-year horizon blend.` : "Five years of forecast cash flow, then growth fading to 2.5% a year."}</small>
+          <small>{extWeight > 0 ? (extWeight >= 0.995 ? "Ten-year forecast, then 2.5% a year." : `Ten-year forecast weighted ${Math.round(extWeight * 100)}%, five-year ${Math.round((1 - extWeight) * 100)}%.`) : "Five years of forecast cash flow, then 2.5% a year."}</small>
         </div>
       </div>
     </section>
   );
 }
 
-function FairValueRange({ report }: { report: ValuationReport }) {
+function FairValueRange({ report, inFlow = false }: { report: ValuationReport; inFlow?: boolean }) {
   const money = moneyFormatter(report.company.currency);
   const params = useSearchParams();
   if (report.validation.status === "FAILED" || (!hasScenarios(report) && !report.fallback?.required_specialized_framework)) return <section className="valuation-framework-state"><ValueBadge value={report.validation.status === "FAILED" ? "FAILED" : "INSUFFICIENT_DATA"} /><h2>Fair value withheld</h2><p>{report.validation.reasons?.join(" ") || report.data_quality.reason}</p><p>Inspect Validation and the historical FCFF reconciliation for diagnostic detail.</p></section>;
@@ -225,32 +228,34 @@ function FairValueRange({ report }: { report: ValuationReport }) {
       {price != null ? <div className="valuation-market-marker" style={{ left: `${marketLeft}%` }}><i>▲</i><span>Market {money(price)}{compressed && bull ? ` (${(price / bull).toFixed(1)}× bull)` : ""}</span></div> : null}
     </div>
     <footer><span>Bear {money(bear)}</span><span>Base {money(base)}</span><span>Bull {money(bull)}</span></footer>
-    {phased ? <p>{report.fair_value?.reason}</p> : null}
+    {phased && !inFlow ? <p>{report.fair_value?.reason}</p> : null}
   </section>;
 }
 
-function EconomicsModelMarket({ report, company }: { report: ValuationReport; company: CompanyEconomicsPayload | null }) {
-  const economics = company ? adaptCompanyEconomics(company) : null;
-  const baseGrowth = assumption(report, "year_1_revenue_growth");
-  const baseMargin = assumption(report, "year_5_fcff_margin");
-  const reverse = headlineReverse(report);
-  const phased = report.fair_value?.method === "PHASED";
-  const modelGrowthVal = phased && typeof report.fair_value?.observed_growth === "number" ? Math.min(report.fair_value.observed_growth, 0.50) : baseGrowth?.value;
+// Owner 2026-11-30: one table, three plain columns (the business / the model / the price), the same numbers as the
+// flow above, and a note per row on how far the model is from the business. Dilution is compared in half points, not
+// three: a 1.7-point gap in the share count is not a match.
+function EconomicsModelMarket({ report, inFlow = false }: { report: ValuationReport; inFlow?: boolean }) {
+  const f = valuationFacts(report);
+  const observedShares = observedDilution(report.historical_base.diluted_share_history);
+  const compare = (business: number | null, model: number | null, tolerance: number) =>
+    business == null || model == null ? "Not enough data" : Math.abs(business - model) < tolerance ? "Model close to the business" : model > business ? "Model above the business" : "Model below the business";
   const rows = [
-    { label: "Revenue Growth", observed: report.fair_value?.observed_growth ?? economics?.raw.growth_sustainability.current_revenue_growth, observedPeriod: "Trailing 12M / latest reported", model: modelGrowthVal, modelPeriod: phased ? "Headline 10-year blend Y1" : baseGrowth?.period, implied: reverse.required_5y_revenue_cagr ?? reverse.required_year_1_revenue_growth, impliedPeriod: reverse.status === "NO_ECONOMIC_SOLUTION" ? "Exceeds 50% Y1 cap at base margin" : "Growth the price needs" },
-    { label: "FCFF Margin", observed: report.historical_base.fcff_margin, observedPeriod: String(report.historical_base.period_basis && typeof report.historical_base.period_basis === "object" ? (report.historical_base.period_basis as Record<string, unknown>).fcff || "Latest fiscal year" : "Latest fiscal year"), model: baseMargin?.value, modelPeriod: baseMargin?.period, implied: reverse.required_year_5_fcff_margin ?? (reverse.fixed_assumptions as Record<string, unknown> | undefined)?.year_5_fcff_margin, impliedPeriod: "Held at base target in solve" },
-    { label: "Dilution", observed: observedDilution(report.historical_base.diluted_share_history), observedPeriod: dilutionPeriod(report.historical_base.diluted_share_history), model: assumption(report, "annual_dilution")?.value, modelPeriod: "Annual through forecast", implied: reverse.annual_dilution || (reverse.fixed_assumptions as Record<string, unknown> | undefined)?.annual_dilution, impliedPeriod: "Fixed in reverse DCF" }
+    { label: "Sales growth", business: f.observed, businessNote: "last 12 months", model: f.modelY1, modelNote: `first year, then slowing to ${pct(f.terminal)} by year ${f.years} (${pct(f.modelCagr)} a year over five)`,
+      price: f.implied5y, priceNote: f.status === "NO_ECONOMIC_SOLUTION" ? "above the model's reach" : `a year for five years (first year ${pct(f.impliedY1)})`, review: compare(f.observed, f.modelY1, 0.02) },
+    { label: "Cash-flow margin", business: f.currentMargin, businessNote: "latest fiscal year", model: f.targetMargin, modelNote: `by year ${f.years}`,
+      price: f.targetMargin, priceNote: "kept at the model's figure", review: compare(f.currentMargin, f.targetMargin, 0.03) },
+    { label: "New shares a year", business: observedShares, businessNote: observedShares != null && observedShares < 0 ? `${dilutionPeriod(report.historical_base.diluted_share_history).toLowerCase()} (buybacks)` : dilutionPeriod(report.historical_base.diluted_share_history).toLowerCase(),
+      model: f.dilution, modelNote: "every year", price: f.dilution, priceNote: "kept at the model's figure", review: compare(observedShares, f.dilution, 0.005) },
   ];
-  return <section className="valuation-triad">
-    <header><span>Economics / model / market</span><h2>Observed economics vs model assumptions vs market-implied expectations</h2><p>Read-only comparison. Review compares the model&apos;s own assumption with the raw observed figure (for growth, the last 12 months). It does not say whether the price is in line: the company page reads that against analysts&apos; and past growth faded over five years.</p></header>
-    <div className="valuation-triad-table"><header><span>Dimension</span><span>Observed</span><span>Model</span><span>Market-implied</span><span>Review</span></header>{rows.map((row) => {
-      const observed = typeof row.observed === "number" ? row.observed : null;
-      const model = typeof row.model === "number" ? row.model : null;
-      const implied = typeof row.implied === "number" ? row.implied : null;
-      const review = observed == null || model == null ? "Not enough data" : Math.abs(observed - model) < 0.03 ? "Model matches observed" : observed > model ? "Model below observed" : "Model above observed";
-      const scale = Math.max(Math.abs(observed || 0), Math.abs(model || 0), Math.abs(implied || 0), 0.01);
-      return <article key={row.label}><strong>{row.label}</strong><div><b style={{ width: `${Math.max(4, Math.abs((observed || 0) / scale) * 100)}%` }} />{pct(observed)}<small>{row.observedPeriod}</small></div><div><b style={{ width: `${Math.max(4, Math.abs((model || 0) / scale) * 100)}%` }} />{pct(model)}<small>{row.modelPeriod}</small></div><div><b style={{ width: `${Math.max(4, Math.abs((implied || 0) / scale) * 100)}%` }} />{pct(implied)}<small>{row.impliedPeriod}</small></div><ValueBadge value={review} /></article>;
+  return <section className={`valuation-triad${inFlow ? " in-flow" : ""}`}>
+    {inFlow ? null : <header><span>Business vs model</span><h2>What the business shows, what the model assumes, what the price needs</h2></header>}
+    <div className="valuation-triad-table"><header><span>Measure</span><span>The business</span><span>The model</span><span>The price needs</span><span>Model vs business</span></header>{rows.map((row) => {
+      const scale = Math.max(Math.abs(row.business || 0), Math.abs(row.model || 0), Math.abs(row.price || 0), 0.01);
+      const cell = (value: number | null, note: string) => <div><b style={{ width: `${Math.max(4, Math.abs((value || 0) / scale) * 100)}%` }} />{pct(value)}<small>{note}</small></div>;
+      return <article key={row.label}><strong>{row.label}</strong>{cell(row.business, row.businessNote)}{cell(row.model, row.modelNote)}{cell(row.price, row.priceNote)}<ValueBadge value={row.review} /></article>;
     })}</div>
+    <p className="valuation-triad-note">Only sales growth is solved from the price; the margin and share count are held at the model&apos;s figures while solving. The company page reads the price against analysts&apos; and past growth, both slowed to year five.</p>
   </section>;
 }
 
@@ -269,49 +274,7 @@ function dilutionPeriod(raw: unknown): string {
   return years >= 1 ? `Yearly change in diluted shares, last ${years} ${years === 1 ? "year" : "years"}` : "Share count history not in the filings";
 }
 
-const PLAIN_ASSUMPTION: Record<string, string> = {
-  year_1_revenue_growth: "First-year sales growth", year_5_fcff_margin: "Cash-flow margin in year 5", wacc: "Discount rate",
-  terminal_growth: "Long-run growth", annual_dilution: "New shares a year",
-};
 
-
-// Gap scan 2026-11-27 (owner approval): banks showed "Framework required" here although the judgment card already reads
-// them by return on equity (justified price-to-book). Show that reading instead of a failure.
-type BankRoe = { status?: string; price_to_book?: number; latest_roe?: number; implied_roe?: number; cost_of_equity?: number; long_run_growth?: number; method?: string; basis?: string };
-function BankRoePanel({ ticker }: { ticker: string }) {
-  const [bank, setBank] = useState<BankRoe | null | undefined>(undefined);
-  useEffect(() => {
-    let active = true;
-    loadCompanyCard(ticker).then((result) => {
-      const detail = result.card?.axes?.valuation?.detail as Record<string, unknown> | undefined;
-      if (active) setBank((detail?.bank_implied_roe as BankRoe | undefined) ?? null);
-    });
-    return () => { active = false; };
-  }, [ticker]);
-  if (bank === undefined) return <section className="valuation-read-panel"><span>What the price assumes</span><p>Reading the bank&apos;s return on equity…</p></section>;
-  if (!bank || typeof bank.implied_roe !== "number" || typeof bank.latest_roe !== "number") return null;
-  const gap = bank.implied_roe - bank.latest_roe;
-  const reading = Math.abs(gap) <= 0.02 ? "roughly matches what the bank earns" : gap > 0 ? "is more than the bank earns" : "is less than the bank earns";
-  return <section className="valuation-read-panel"><span>What the price assumes</span>
-    <h2>The price assumes a {pct(bank.implied_roe)} return on equity; the bank earns {pct(bank.latest_roe)}</h2>
-    <p>That {reading}. At {typeof bank.price_to_book === "number" ? `${bank.price_to_book.toFixed(2)} times book value` : "today's price"}, a cost of equity of {typeof bank.cost_of_equity === "number" ? pct(bank.cost_of_equity) : "—"} and long-run growth of {typeof bank.long_run_growth === "number" ? pct(bank.long_run_growth) : "—"}, this is the return the price needs to be fair.</p>
-    <dl><div><dt>Method</dt><dd title={bank.method}>Justified price-to-book</dd></div><div><dt>Return on equity</dt><dd title={bank.basis}>Latest year</dd></div></dl>
-  </section>;
-}
-
-function Snapshot({ report, company }: { report: ValuationReport; company: CompanyEconomicsPayload | null }) {
-  const money = moneyFormatter(report.company.currency);
-  const economics = company ? adaptCompanyEconomics(company) : null;
-  const rev = headlineReverse(report);
-  return <div className="valuation-overview-grid">
-    {report.fallback?.required_specialized_framework ? <BankRoePanel ticker={report.company.ticker} /> : null}
-    <section className="valuation-read-panel"><span>What the price assumes</span><h2>{pricedGrowth(report).headline}</h2><p>{pricedGrowth(report).detail}</p>{report.fallback?.why_standard_dcf_is_inappropriate ? <p>{report.fallback.why_standard_dcf_is_inappropriate}</p> : null}<dl><div><dt>Market price</dt><dd>{money(report.company.current_market_price)}</dd></div><div><dt>Validation</dt><dd>{humanize(report.validation.status)}</dd></div><div><dt>Solve</dt><dd>{humanize(String(rev.status || "Unavailable"))}</dd></div></dl></section>
-    <FairValueRange report={report} />
-    <section className="valuation-mini-ledger"><span>What the business shows</span><dl><div><dt>Sales growth, 12 months</dt><dd>{pct(report.fair_value?.observed_growth ?? economics?.raw.growth_sustainability.current_revenue_growth ?? report.historical_base.current_provider_revenue_growth)}</dd></div><div><dt title="Free cash flow to the firm as a share of sales">Cash-flow margin</dt><dd>{pct(report.historical_base.fcff_margin)}</dd></div><div><dt>Constraint</dt><dd>{economics?.primaryConstraint.label || "See operating signals"}</dd></div><div><dt>Scaling</dt><dd>{economics?.raw.scaling_economics.interpretation || "Unavailable"}</dd></div></dl></section>
-    <section className="valuation-mini-ledger"><span>Model assumptions</span><dl>{["year_1_revenue_growth", "year_5_fcff_margin", "wacc", "terminal_growth", "annual_dilution"].map((name) => <div key={name}><dt title={humanize(name)}>{PLAIN_ASSUMPTION[name] ?? humanize(name)}</dt><dd>{assumption(report, name)?.unit === "multiple" ? number(assumption(report, name)?.value) : pct(assumption(report, name)?.value)}</dd></div>)}</dl></section>
-    <section className="valuation-mini-ledger market-implied"><span>What the price needs</span><dl><div><dt>Solve</dt><dd>{humanize(String(rev.status || "Unavailable"))}</dd></div><div><dt>Sales growth a year, 5 years</dt><dd>{pct(rev.required_5y_revenue_cagr)}</dd></div><div><dt>{rev.high_case_value != null ? "Model value at 50% first-year growth" : "First-year growth needed"}</dt><dd>{rev.high_case_value != null ? money(rev.high_case_value) : pct(rev.required_year_1_revenue_growth)}</dd></div></dl></section>
-  </div>;
-}
 
 function DcfWorkspace({ report }: { report: ValuationReport }) {
   const money = moneyFormatter(report.company.currency);
@@ -384,11 +347,17 @@ function Assumptions({ report }: { report: ValuationReport }) {
   return <section className="valuation-section"><header><span>Assumption inspector</span><h2>Why each base-case number is here</h2></header><div className="assumption-inspector-list">{baseAssumptions(report).map((item) => <article key={item.name}><span>{humanize(item.name)}</span><strong>{item.unit === "multiple" ? `${number(item.value)}x` : item.unit === "decimal" ? pct(item.value) : String(item.value)}</strong><dl><div><dt>Source</dt><dd>{cleanSource(item.source)}</dd></div><div><dt>Basis</dt><dd>{item.basis}</dd></div><div><dt>Confidence</dt><dd>{humanize(item.confidence)}</dd></div><div><dt>Period</dt><dd>{item.period}</dd></div><div><dt>Override</dt><dd>{item.overridden ? "User override" : "Model default"}</dd></div></dl></article>)}</div></section>;
 }
 
-function ReverseDcf({ report, company }: { report: ValuationReport; company: CompanyEconomicsPayload | null }) {
+/** The solver's raw output, folded under the plain flow for anyone checking the arithmetic. */
+function SolverDetails({ report }: { report: ValuationReport }) {
   const money = moneyFormatter(report.company.currency);
   const reverse = headlineReverse(report);
-  const economics = company ? adaptCompanyEconomics(company) : null;
-  return <section className="valuation-section reverse-dcf-workspace"><header><span>What the price assumes</span><h2>{reverse.status === "NO_ECONOMIC_SOLUTION" ? "The price is above what even 50% first-year sales growth can justify" : humanize(String(reverse.status || "Reverse DCF unavailable"))}</h2><ValueBadge value={String(reverse.status || "UNAVAILABLE")} /></header><div className="valuation-kpi-grid">{[["Current price", money(report.company.current_market_price)], ["Solved variable", String(reverse.solved_variable || "Year-1 revenue growth")], ["Search bounds", Array.isArray((reverse.search_bounds as Record<string, unknown> | undefined)?.year_1_revenue_growth) ? `${pct(((reverse.search_bounds as Record<string, number[]>).year_1_revenue_growth)[0])} to ${pct(((reverse.search_bounds as Record<string, number[]>).year_1_revenue_growth)[1])}` : "−20.0% to 50.0%"], ["Solved 5Y CAGR", pct(reverse.required_5y_revenue_cagr)], ["Year-1 growth", pct(reverse.required_year_1_revenue_growth)], ["Max value at 50% Y1", money(reverse.high_case_value)], ["Residual", money(reverse.residual_per_share)], ["Observed revenue growth", pct(report.fair_value?.observed_growth ?? economics?.raw.growth_sustainability.current_revenue_growth)]].map(([k, v]) => <article key={k}><span>{k}</span><strong>{v}</strong></article>)}</div><p>{String(reverse.reason || "Other assumptions remain fixed; use the Interactive Sandbox on Overview to adjust margin and WACC alongside growth.")}</p>{reverse.status === "NO_ECONOMIC_SOLUTION" ? <ul className="valuation-explain-list"><li>Fixed base-case margin assumption may be more conservative than market pricing.</li><li>4.5% fixed equity risk premium may produce a higher WACC than the market currently applies.</li><li>Market may be pricing multi-decade compounding beyond the 50% Year-1 growth bound.</li></ul> : null}</section>;
+  const bounds = (reverse.search_bounds ?? report.reverse_dcf.search_bounds) as Record<string, number[]> | undefined;
+  const rows: Array<[string, string]> = [["Result", humanize(String(reverse.status || "Unavailable"))], ["Solved for", String(reverse.solved_variable || "First-year sales growth")],
+    ["First-year growth tried", Array.isArray(bounds?.year_1_revenue_growth) ? `${pct(bounds.year_1_revenue_growth[0])} to ${pct(bounds.year_1_revenue_growth[1])}` : "−20.0% to 50.0%"],
+    ["First-year growth found", pct(reverse.required_year_1_revenue_growth)], ["Five-year average", pct(reverse.required_5y_revenue_cagr)],
+    ...(reverse.five_year_model_5y_cagr != null ? [["Five-year model's average", pct(reverse.five_year_model_5y_cagr)], ["Ten-year model's first five years", pct(reverse.ten_year_model_first_5y_cagr)]] as Array<[string, string]> : []),
+    ["Value at 50% first-year growth", money(reverse.high_case_value)], ["Gap left to the price", money(reverse.residual_per_share)]];
+  return <details className="tf-detail"><summary>Solver details</summary><dl className="vf-solver">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>{reverse.reason ? <p className="tf-sub">{String(reverse.reason)}</p> : null}</details>;
 }
 
 function Sensitivity({ report, cell, fixture = false }: { report: ValuationReport; cell?: string; fixture?: boolean }) {
@@ -398,7 +367,7 @@ function Sensitivity({ report, cell, fixture = false }: { report: ValuationRepor
   const selected = report.sensitivity.values?.[rowIndex]?.[colIndex];
   const selectedWacc = report.sensitivity.wacc?.[rowIndex];
   const selectedTerminal = report.sensitivity.terminal_growth?.[colIndex];
-  return <section className="valuation-section sensitivity-workspace"><header><span>Sensitivity</span><h2>WACC × Terminal Growth</h2></header><div className="sensitivity-layout"><div className="sensitivity-matrix"><header><span>WACC \ Terminal</span>{report.sensitivity.terminal_growth?.map((terminal) => <strong key={terminal}>{pct(terminal)}</strong>)}</header>{report.sensitivity.wacc?.map((wacc, r) => <article key={wacc}><strong>{pct(wacc)}</strong>{report.sensitivity.values?.[r]?.map((value, c) => <Link className={r === rowIndex && c === colIndex ? "active" : ""} href={`/valuation/${report.company.ticker}?view=sensitivity&cell=${r}-${c}${fixture ? "&fixture=1" : ""}`} key={`${r}-${c}`}>{money(value)}</Link>)}</article>)}</div><aside className="sensitivity-inspector"><span>Cell inspector</span><h3>{money(selected)}</h3><dl><div><dt>WACC</dt><dd>{pct(selectedWacc)}</dd></div><div><dt>Terminal growth</dt><dd>{pct(selectedTerminal)}</dd></div><div><dt>Delta vs market</dt><dd>{typeof selected === "number" && report.company.current_market_price ? pct(selected / report.company.current_market_price - 1) : "—"}</dd></div></dl><p>{report.sensitivity.calculation}</p></aside></div></section>;
+  return <section className="valuation-section sensitivity-workspace"><header><span>What-if table</span><h2>Discount rate × long-run growth</h2>{report.fair_value?.method === "PHASED" ? <p>This table re-runs the five-year forecast only, so its middle cell ({money(report.sensitivity.values?.[2]?.[2])}) is below the headline middle case ({money(headlineFairValues(report).base)}), which looks ten years out. Read it for how much each point moves the value, not for the level.</p> : null}</header><div className="sensitivity-layout"><div className="sensitivity-matrix"><header><span>WACC \ Terminal</span>{report.sensitivity.terminal_growth?.map((terminal) => <strong key={terminal}>{pct(terminal)}</strong>)}</header>{report.sensitivity.wacc?.map((wacc, r) => <article key={wacc}><strong>{pct(wacc)}</strong>{report.sensitivity.values?.[r]?.map((value, c) => <Link className={r === rowIndex && c === colIndex ? "active" : ""} href={`/valuation/${report.company.ticker}?view=sensitivity&cell=${r}-${c}${fixture ? "&fixture=1" : ""}`} key={`${r}-${c}`}>{money(value)}</Link>)}</article>)}</div><aside className="sensitivity-inspector"><span>Cell inspector</span><h3>{money(selected)}</h3><dl><div><dt>WACC</dt><dd>{pct(selectedWacc)}</dd></div><div><dt>Terminal growth</dt><dd>{pct(selectedTerminal)}</dd></div><div><dt>Delta vs market</dt><dd>{typeof selected === "number" && report.company.current_market_price ? pct(selected / report.company.current_market_price - 1) : "—"}</dd></div></dl><p>{report.sensitivity.calculation}</p></aside></div></section>;
 }
 
 function Validation({ report }: { report: ValuationReport }) {
@@ -411,10 +380,10 @@ function EvidenceQuality({ report }: { report: ValuationReport }) {
 }
 
 function FullReport({ report }: { report: ValuationReport }) {
-  return <div className="valuation-report-mode"><section><span>Full valuation report</span><h2>{report.company.ticker} intrinsic valuation</h2><p>{report.final_interpretation.text || report.data_quality.reason}</p></section><DcfWorkspace report={report} /><ReverseDcf report={report} company={null} /><Sensitivity report={report} /><Validation report={report} /></div>;
+  return <div className="valuation-report-mode"><section><span>Full valuation report</span><h2>{report.company.ticker} intrinsic valuation</h2><p>{report.final_interpretation.text || report.data_quality.reason}</p></section><DcfWorkspace report={report} /><PriceAssumesFlow report={report} solver={<SolverDetails report={report} />} /><Sensitivity report={report} /><Validation report={report} /></div>;
 }
 
-export function ValuationResearchPage({ report, company, view = "overview", dataState = "FIXTURE", from, cell }: { report: ValuationReport; company: CompanyEconomicsPayload | null; view?: ValuationView; dataState?: ResearchDataState; from?: string; cell?: string }) {
+export function ValuationResearchPage({ report, view = "overview", dataState = "FIXTURE", from, cell }: { report: ValuationReport; company: CompanyEconomicsPayload | null; view?: ValuationView; dataState?: ResearchDataState; from?: string; cell?: string }) {
   const money = moneyFormatter(report.company.currency);
   if (report.validation.status === "FAILED") report = { ...report, scenarios: {}, sensitivity: {}, reverse_dcf: { status: "VALIDATION_FAILED" }, final_interpretation: { text: `Fair value withheld: ${report.validation.reasons?.join(" ") || report.data_quality.reason || "Critical validation failed."}` } };
   return <ResearchShell active="valuation" ticker={report.company.ticker} dataState={dataState}>
@@ -433,11 +402,11 @@ export function ValuationResearchPage({ report, company, view = "overview", data
       <ViewNav ticker={report.company.ticker} view={view} fixture={dataState === "FIXTURE"} />
       {report.unit_bridge?.note ? <p className="valuation-unit-note">{report.unit_bridge.note} Quoted price {report.unit_bridge.quote_price != null ? `$${report.unit_bridge.quote_price.toFixed(2)}` : "—"}.</p> : null}
       <p className="valuation-meta-strip" role="status"><ValueBadge value={report.validation.status} /> Source: {dataState} · Report as of: {report.company.as_of || "unavailable"} · <Link href={`/company/${report.company.ticker}?view=economics${dataState === "FIXTURE" ? "&fixture=1" : ""}`}>Company Economics →</Link></p>
-      {view === "overview" ? <><Snapshot report={report} company={company} /><InteractiveValuationSandbox report={report} /><EconomicsModelMarket report={report} company={company} /></> : null}
-      {view === "economics-model" ? <EconomicsModelMarket report={report} company={company} /> : null}
+      {view === "overview" ? <ValuationOverviewFlow report={report} range={<FairValueRange report={report} inFlow />} sandbox={<InteractiveValuationSandbox report={report} inFlow />} comparison={<EconomicsModelMarket report={report} inFlow />} /> : null}
+      {view === "economics-model" ? <EconomicsModelMarket report={report} /> : null}
       {view === "dcf" ? <DcfWorkspace report={report} /> : null}
       {view === "assumptions" ? <Assumptions report={report} /> : null}
-      {view === "reverse-dcf" ? <ReverseDcf report={report} company={company} /> : null}
+      {view === "reverse-dcf" ? <PriceAssumesFlow report={report} solver={<SolverDetails report={report} />} /> : null}
       {view === "sensitivity" ? <Sensitivity report={report} cell={cell} fixture={dataState === "FIXTURE"} /> : null}
       {view === "validation" ? <><Validation report={report} /><FcffReconciliation report={report} /></> : null}
       {view === "evidence" ? <EvidenceQuality report={report} /> : null}
