@@ -48,7 +48,7 @@ const KIND_WORDS: Record<string, string> = {
   company: "company move, estimates not following", unknown: "not scored",
 };
 
-type RunState = { kind: "same" | "changed" | "rules" | "none"; text: string; detail?: string };
+export type RunState = { kind: "same" | "changed" | "rules" | "none"; text: string; detail?: string };
 
 /** "Same since", "changed", or "rules changed" for one recorded reading; words only, from the stored run. */
 export function runState(run: ReadingRun | undefined, today: string, words: (state: string) => string = (s) => s): RunState {
@@ -65,15 +65,15 @@ export function runState(run: ReadingRun | undefined, today: string, words: (sta
   };
 }
 
-function Pill({ state }: { state: RunState }) {
+export function Pill({ state }: { state: RunState }) {
   return <span className={`tf-pill is-${state.kind}`} title={state.detail}>{state.text}</span>;
 }
 
-function Reading({ tone, children }: { tone: Tone; children: ReactNode }) {
+export function Reading({ tone, children }: { tone: Tone; children: ReactNode }) {
   return <strong className={`tf-reading tone-${tone}`}><em aria-hidden>{TONE_GLYPH[tone]}</em>{children}</strong>;
 }
 
-function Step({ n, title, status, reading, children, links, detail }: {
+export function Step({ n, title, status, reading, children, links, detail }: {
   n: number; title: string; status: ReactNode; reading: ReactNode; children?: ReactNode; links: Array<[string, string]>; detail?: ReactNode;
 }) {
   return <li className="tf-step">

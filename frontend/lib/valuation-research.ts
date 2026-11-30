@@ -83,6 +83,8 @@ export type ValuationReport = {
     method?: "FIVE_YEAR" | "PHASED" | "WITHHELD";
     observed_growth?: number | null;
     cap?: number | null;
+    type_cap?: number | null;
+    growth_inputs?: { fiscal_year_growth?: number | null; latest_quarter_yoy?: number | null };
     extended_weight?: number;
     fair_value?: Partial<Record<"bear" | "base" | "bull", number>>;
     five_year?: Partial<Record<"bear" | "base" | "bull", number>>;

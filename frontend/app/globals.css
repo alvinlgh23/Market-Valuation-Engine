@@ -3874,3 +3874,29 @@ html, body, .rail-shell, .rail-shell .research-app-main, .app-rail, .rail-shell 
 .jc-six-title { margin: 6px 0 12px; font-size: var(--fs-4); font-weight: 600; color: var(--research-text); }
 .jc-six-title small { margin-left: 10px; font-size: var(--fs-1); font-weight: 400; color: var(--research-faint); }
 @media (max-width: 640px) { .tf-step { grid-template-columns: 1fr; gap: 4px; padding: 16px; } }
+
+/* Valuation pages in the thesis-check style (owner, 2026-11-30). */
+.valuation-flow { margin-top: 18px; }
+.valuation-flow .tf-body > .valuation-range-surface, .valuation-flow .tf-body > .valuation-framework-state { margin: 4px 0 0; }
+.valuation-flow .gapbar { max-width: 560px; }
+.vf-compare { margin-top: 2px; }
+.vf-how { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--research-text); font-size: var(--fs-2); line-height: 1.6; }
+.vf-how b, .valuation-flow .tf-body p b { font-weight: 600; }
+.vf-solver { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 18px; margin: 8px 0; }
+.vf-solver dt { color: var(--research-faint); font-size: var(--fs-1); }
+.vf-solver dd { margin: 2px 0 0; color: var(--research-text); font-size: var(--fs-2); font-variant-numeric: tabular-nums; }
+.valuation-sandbox.vf-sandbox { margin: 4px 0 0; padding: 16px 18px; }
+.valuation-sandbox.vf-sandbox > header { margin-bottom: 12px; }
+.valuation-triad.in-flow { margin: 0; padding: 0; border: 0; background: none; }
+.valuation-triad-note { margin: 10px 0 0; color: var(--research-muted); font-size: var(--fs-1); line-height: 1.55; }
+.sensitivity-workspace > header p { margin: 6px 0 0; color: var(--research-muted); font-size: var(--fs-1); line-height: 1.55; max-width: 760px; }
+@media (max-width: 640px) {
+  .valuation-triad-table { overflow: visible; }
+  .valuation-triad-table > header { display: none; }
+  .valuation-triad-table article { min-width: 0; grid-template-columns: 1fr; gap: 8px; }
+  .valuation-triad-table article > div::before { color: var(--research-faint); font: 600 10px/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; }
+  .valuation-triad-table article > div:nth-of-type(1)::before { content: "The business"; }
+  .valuation-triad-table article > div:nth-of-type(2)::before { content: "The model"; }
+  .valuation-triad-table article > div:nth-of-type(3)::before { content: "The price needs"; }
+  .valuation-triad-table article > .valuation-badge { justify-self: start; }
+}
