@@ -487,3 +487,19 @@ def test_a_stored_business_group_picks_the_benchmark_first(tmp_path, monkeypatch
     assert business_groups.group_for("ORCL")["ranked"][0] == ["AI infrastructure / cloud", 0.686]
     assert "+groups:" in cv.VERDICT_SOURCE
     assert cv.change_origin("company_verdict@2026-12-01+groups:a@1/x", "company_verdict@2026-12-01+groups:a@1/y") == "RULES"
+
+
+def test_first_grouping_reads_as_a_rules_change(tmp_path, monkeypatch):
+    """Mock v3: a company waiting for its first grouping records ':pending'; grouped companies keep the plain source."""
+    import json
+    import business_groups
+    base = tmp_path / "groups.json"
+    base.write_text(json.dumps({"version": "v@1/a", "companies": {"NET": {"state": "GROUPED", "group": "CYBER"}}}))
+    monkeypatch.setattr(business_groups, "DATA_PATH", base)
+    monkeypatch.setattr(business_groups, "ADDED_PATH", tmp_path / "added.json")
+    assert cv.verdict_source("NET") == cv.VERDICT_SOURCE
+    pending = cv.verdict_source("DUOL")
+    assert pending == cv.VERDICT_SOURCE + ":pending"
+    (tmp_path / "added.json").write_text(json.dumps({"companies": {"DUOL": {"state": "GROUPED", "group": "APP_SOFTWARE", "version": "v@1/a"}}}))
+    grouped = cv.verdict_source("DUOL")
+    assert grouped == cv.VERDICT_SOURCE and cv.change_origin(pending, grouped) == "RULES"

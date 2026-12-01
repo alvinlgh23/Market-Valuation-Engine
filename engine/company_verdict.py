@@ -704,6 +704,13 @@ import business_groups as _business_groups   # noqa: E402
 VERDICT_SOURCE = f"company_verdict@{VERDICT_RULES_VERSION}+groups:{_business_groups.stored_version()}"
 
 
+def verdict_source(ticker: str) -> str:
+    """Mock v3: a company still waiting for its first business grouping records ':pending', so the reading change
+    when it is grouped shows as a rules change, not a company change. Grouped companies keep VERDICT_SOURCE."""
+    grouping = _business_groups.group_for(ticker)
+    return f"{VERDICT_SOURCE}:pending" if grouping and grouping.get("state") == "PENDING" else VERDICT_SOURCE
+
+
 def change_origin(before_source: str | None, after_source: str | None) -> str:
     """COMPANY: both readings came from the same rules, so the company or its data changed.
     RULES: the rules changed between them. UNKNOWN: recorded before versions existed (21-24 Nov 2026,
@@ -719,7 +726,7 @@ def changes_since_last(ticker: str, axes: dict[str, dict[str, Any]], store: Sign
         prior = [row for row in store.rows(f"verdict.{ticker}.{key}") if row["observation_date"] < today and row["label"]]
         if prior and prior[-1]["label"] != value["state"]:
             output.append({"axis": key, "from": prior[-1]["label"], "to": value["state"], "since": prior[-1]["observation_date"],
-                           "origin": change_origin(prior[-1].get("source"), VERDICT_SOURCE)})
+                           "origin": change_origin(prior[-1].get("source"), verdict_source(ticker))})
     return output
 
 
@@ -732,7 +739,7 @@ def reading_history(ticker: str, axes: dict[str, dict[str, Any]], store: SignalS
     last shown, and whether the company or the rules changed between them (change_origin). Read from the stored
     cards only; nothing is scored or combined.
     """
-    return {key: label_run(store.rows(f"verdict.{ticker}.{key}"), value["state"], today, VERDICT_SOURCE) for key, value in axes.items()}
+    return {key: label_run(store.rows(f"verdict.{ticker}.{key}"), value["state"], today, verdict_source(ticker)) for key, value in axes.items()}
 
 
 def label_run(rows: list[dict[str, Any]], current: str, today: str, current_source: str) -> dict[str, Any]:
@@ -756,7 +763,7 @@ def record_verdict(ticker: str, axes: dict[str, dict[str, Any]], store: SignalSt
     # Checklist 18.16: the valuation row also stores how far above the model's ceiling the price is.
     def value_of(key: str, axis_value: dict[str, Any]) -> float | None:
         return _num((axis_value.get("detail") or {}).get("price_to_max_case")) if key == "valuation" else None
-    return store.append([observation(f"verdict.{ticker}.{key}", today, value=value_of(key, value), label=value["state"], source=VERDICT_SOURCE, source_state="LIVE")
+    return store.append([observation(f"verdict.{ticker}.{key}", today, value=value_of(key, value), label=value["state"], source=verdict_source(ticker), source_state="LIVE")
                          for key, value in axes.items()])
 
 
@@ -946,7 +953,7 @@ def build_card(ticker: str, environment: dict[str, Any], core: dict[str, Any], s
     }
     # Checklist 20.2: a reading that only just crossed a line keeps its previous label.
     prior = [row for row in store.rows(f"verdict.{ticker}.valuation") if row["observation_date"] < today.isoformat() and row["label"]]
-    axes["valuation"] = steady_reading(axes["valuation"], prior[-1]["label"] if prior and prior[-1].get("source") == VERDICT_SOURCE else None)
+    axes["valuation"] = steady_reading(axes["valuation"], prior[-1]["label"] if prior and prior[-1].get("source") == verdict_source(ticker) else None)
     risk = environment.get("risk_regime") or {}
     tactical_env = f"Market regime (context only, not predictive): {risk.get('regime') or 'unavailable'}"
     from exposure_map import exposures_for
