@@ -2,6 +2,8 @@
 import datetime as dt
 import json
 
+import pytest
+
 import daily_refresh as dr
 
 TODAY = dt.date(2026, 11, 26)
@@ -110,3 +112,57 @@ def test_a_second_run_keeps_write_ups_already_made_today(monkeypatch):
     monkeypatch.setattr(cv, "save_verdict_cache", lambda ticker, card: None)
     card = {"ticker": "META"}
     assert dr.ai_for_card(card, TODAY) == {"review": "OK", "writeup": "KEPT"} and card["ai"] == "attached"
+
+
+def _quick_run(tmp_path, **extra):
+    return dr.run(TODAY, directory=tmp_path, tickers=["AAA"], build=lambda t: {"ticker": t}, steps={}, score=lambda: None,
+                  ai_ready=False, market=lambda: None, **extra)
+
+
+def test_the_telegram_digest_is_asked_for_once_after_a_done_run(tmp_path, monkeypatch):
+    monkeypatch.setattr(dr, "LOG", tmp_path / "refresh.log")
+    monkeypatch.setenv("CHAINSTOX_OWNER_KEY", "owner-secret")
+    monkeypatch.delenv("CHAINSTOX_INTERNAL_ORIGIN", raising=False)
+    calls = []
+    monkeypatch.setattr(dr, "_post_digest", lambda url, key: calls.append((url, key)) or '{"status":"SENT"}')
+    status = _quick_run(tmp_path, digest=dr.send_telegram_digest)
+    assert status["state"] == "DONE"
+    assert calls == [("http://127.0.0.1:3000/api/research?action=telegram-digest", "owner-secret")]
+    assert "telegram digest: {\"status\":\"SENT\"}" in (tmp_path / "refresh.log").read_text()
+    monkeypatch.setenv("CHAINSTOX_INTERNAL_ORIGIN", "http://app:3000/")
+    dr.send_telegram_digest()
+    assert calls[-1][0] == "http://app:3000/api/research?action=telegram-digest"
+
+
+def test_the_telegram_digest_is_not_asked_for_after_a_failed_run_or_without_the_key(tmp_path, monkeypatch):
+    monkeypatch.setattr(dr, "LOG", tmp_path / "refresh.log")
+    monkeypatch.setenv("CHAINSTOX_OWNER_KEY", "owner-secret")
+    calls = []
+    monkeypatch.setattr(dr, "_post_digest", lambda url, key: calls.append(url) or "")
+    blocked = tmp_path / "not-a-folder"
+    blocked.write_text("")                       # the status file cannot be written: the run raises instead of ending DONE
+    with pytest.raises(OSError):
+        _quick_run(blocked, digest=dr.send_telegram_digest)
+    assert calls == []
+    monkeypatch.delenv("CHAINSTOX_OWNER_KEY")
+    assert _quick_run(tmp_path, digest=dr.send_telegram_digest)["state"] == "DONE"
+    assert calls == []                           # no owner key: no call
+
+
+def test_a_digest_that_raises_leaves_the_run_done_and_the_key_out_of_the_log(tmp_path, monkeypatch):
+    monkeypatch.setattr(dr, "LOG", tmp_path / "refresh.log")
+    monkeypatch.setenv("CHAINSTOX_OWNER_KEY", "owner-secret")
+
+    def refuse(url, key):
+        raise OSError(f"connection refused for {key}")
+
+    monkeypatch.setattr(dr, "_post_digest", refuse)
+    status = _quick_run(tmp_path, digest=dr.send_telegram_digest)
+    assert status["state"] == "DONE" and dr.read_status(tmp_path)["state"] == "DONE"
+    log = (tmp_path / "refresh.log").read_text()
+    assert "telegram digest failed: OSError" in log and "owner-secret" not in log and log.count("\n") == 1
+
+    def explode():
+        raise ValueError("bad digest")
+
+    assert _quick_run(tmp_path, digest=explode)["state"] == "DONE"      # even a digest that raises on its own

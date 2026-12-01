@@ -24,6 +24,7 @@ import subprocess
 import sys
 import time
 import traceback
+import urllib.request
 from pathlib import Path
 from typing import Any, Callable
 
@@ -87,8 +88,10 @@ def precomputed(name: str, today: dt.date | None = None, directory: Path = DAILY
 def run(today: dt.date | None = None, *, directory: Path = DAILY, tickers: list[str] | None = None,
         build: Callable[[str], dict[str, Any]] | None = None, steps: dict[str, Callable[[], Any]] | None = None,
         score: Callable[[], Any] | None = None, ai: Callable[[dict[str, Any]], Any] | None = None,
-        ai_ready: bool | None = None, market: Callable[[], Any] | None = None) -> dict[str, Any]:
-    """Do the refresh. The callables are injectable for tests; by default they are the real engines."""
+        ai_ready: bool | None = None, market: Callable[[], Any] | None = None,
+        digest: Callable[[], Any] | None = None) -> dict[str, Any]:
+    """Do the refresh. The callables are injectable for tests; by default they are the real engines. `digest` runs once
+    after the run ends DONE (the command line passes the Telegram digest); it a failure is logged and ignored."""
     today = today or dt.date.today()
     import company_verdict as cv
     if tickers is None:
@@ -150,7 +153,43 @@ def run(today: dt.date | None = None, *, directory: Path = DAILY, tickers: list[
     advance("track record", score)
     status.update(state="DONE", current=None, finished_at=_now())
     _write(directory / STATUS.name, status)
+    if digest is not None:
+        try:
+            digest()
+        except Exception as exc:  # noqa: BLE001 - the refresh is already DONE; the digest never changes that
+            _log(f"telegram digest failed: {type(exc).__name__}")
     return status
+
+
+def _log(line: str) -> None:
+    """One line in the refresh log (the file the background process writes to); never raises."""
+    try:
+        LOG.parent.mkdir(parents=True, exist_ok=True)
+        with LOG.open("a") as log:
+            log.write(f"{_now()} {line}\n")
+    except OSError:
+        pass
+
+
+def _post_digest(url: str, key: str) -> str:
+    request = urllib.request.Request(url, data=b"{}", method="POST", headers={"x-chainstox-key": key, "content-type": "application/json"})
+    with urllib.request.urlopen(request, timeout=30) as response:   # noqa: S310 - a fixed local origin
+        return response.read(2000).decode("utf-8", "replace")
+
+
+def send_telegram_digest(post: Callable[[str, str], str] | None = None, environ: dict[str, str] | None = None) -> None:
+    """Ask the site to send the Telegram digest (owner-approved 2026-12-01). Called once after a DONE run. Skipped
+    without the owner key; any failure is one line in the log and never changes the run's state."""
+    environ = os.environ if environ is None else environ
+    key = (environ.get("CHAINSTOX_OWNER_KEY") or "").strip()
+    if not key:
+        return
+    origin = (environ.get("CHAINSTOX_INTERNAL_ORIGIN") or "http://127.0.0.1:3000").rstrip("/")
+    try:
+        answer = (post or _post_digest)(f"{origin}/api/research?action=telegram-digest", key)
+        _log(f"telegram digest: {' '.join(str(answer).split())[:200]}".replace(key, "***"))
+    except Exception as exc:  # noqa: BLE001 - the refresh already finished; this must not fail it
+        _log(f"telegram digest failed: {type(exc).__name__}: {' '.join(str(exc).split())[:200]}".replace(key, "***"))
 
 
 def ai_for_card(card: dict[str, Any], today: dt.date) -> dict[str, Any]:
@@ -225,7 +264,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         began = time.time()
         try:
-            status = run()
+            status = run(digest=send_telegram_digest)
             print(f"done in {time.time() - began:.0f}s; errors: {status['errors']}")
         except Exception:  # noqa: BLE001
             failed = {**read_status(), "state": "FAILED", "error": traceback.format_exc(limit=3), "finished_at": _now()}
