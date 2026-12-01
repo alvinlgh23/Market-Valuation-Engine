@@ -99,7 +99,8 @@ function valuationLine(card: Card): string {
   if (implied != null) {
     const refs = [num(band.consensus_2y_faded), num(band.history_3y_faded)].filter((v): v is number => v != null).sort((a, b) => a - b);
     const shows = refs.length ? ` Analysts' estimates and past growth, both faded to year 5, show ${pct(refs[0])}${refs.length > 1 && Math.abs(refs[1] - refs[0]) >= 0.005 ? ` to ${pct(refs[1])}` : ""}.` : "";
-    return `At ${money(num(d.price))} the price assumes sales grow ${pct(implied)} a year for five years.${shows}`;
+    const verb = implied < -0.0005 ? `shrink ${pct(-implied, 1, false)}` : `grow ${pct(implied)}`;   // CRM 2026-12-01: −0.6%
+    return `At ${money(num(d.price))} the price assumes sales ${verb} a year for five years.${shows}`;
   }
   return card.axes.valuation?.evidence?.[0] ?? card.axes.valuation?.missing?.[0] ?? "No single valuation reading.";
 }
@@ -112,7 +113,9 @@ function quarterLine(card: Card): string | null {
     num(q.operating_margin) != null ? `operating margin ${pct(num(q.operating_margin), 0, false)} (${pts(num(q.margin_change))} y/y)` : null,
     num(q.eps_surprise) != null ? `EPS ${pct(num(q.eps_surprise))} against the forecast${q.eps_surprise_outsized ? " (gap this large usually means a one-off item)" : ""}` : null,
   ].filter(Boolean);
-  return parts.length ? `Quarter to ${day(str(q.quarter))}: ${parts.join(", ")}.` : null;
+  const unfiled = str(q.newer_results_unfiled);
+  const stale = unfiled ? ` Newer results were reported (${day(unfiled)}) but are not in the statements yet, so this is the quarter before.` : "";
+  return parts.length ? `Quarter to ${day(str(q.quarter))}: ${parts.join(", ")}.${stale}` : null;
 }
 
 /** Without a quarterly read (banks), the filed operating lines and the card's sales-growth sentence, not the raw rule trace. */

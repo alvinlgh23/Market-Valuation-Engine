@@ -480,6 +480,12 @@ def sec_bank_balances(ticker: str, facts: dict | None = None) -> dict[str, float
     except Exception:  # noqa: BLE001 - missing SEC data stays missing
         return {}
 
+
+# What the provider's ratios cover (Yahoo Finance info fields): revenueGrowth is the latest quarter against the same
+# quarter a year earlier; operatingMargins and grossMargins cover the last twelve months.
+PROVIDER_PERIODS = {"revenue_growth": "Latest quarter vs a year earlier (provider)",
+                    "operating_margin": "Last 12 months (provider)", "gross_margin": "Last 12 months (provider)"}
+
 def snapshot_from_valuation_data(data: dict) -> CompanySnapshot:
     info = data.get("info") or {}
     revenue = data.get("revenue_history") or []
@@ -553,6 +559,15 @@ def snapshot_from_valuation_data(data: dict) -> CompanySnapshot:
     }
     source = str(data.get("provider") or "Yahoo Finance financial statement via yfinance")
     sources = {key: source for key in metrics}
+    # Walkthrough 2026-12-01: the provider's growth and margin ratios are not fiscal-year figures, but the evidence
+    # labelled them "Latest fiscal year" (NET: operating margin −7.9% beside the filed year's −9.6%).
+    periods = dict(data.get("periods") or {})
+    if _number(provider_growth):
+        periods["revenue_growth"] = PROVIDER_PERIODS["revenue_growth"]
+    if _number(provider_margin):
+        periods["operating_margin"] = PROVIDER_PERIODS["operating_margin"]
+    if _number(info.get("grossMargins")):
+        periods["gross_margin"] = PROVIDER_PERIODS["gross_margin"]
     # Gap scan 2026-11-27: Yahoo has no deposit or loan rows for banks such as JPM, so loan and deposit growth showed as
     # unavailable. The SEC figures the judgment card already reads fill them; when the SEC has none either, they stay missing.
     if data.get("security_type") in ("FINANCIAL_INSTITUTION", "BANK") and not _number(metrics.get("deposits")) and not _number(metrics.get("loans")):
@@ -565,7 +580,7 @@ def snapshot_from_valuation_data(data: dict) -> CompanySnapshot:
         sector=str(info.get("sector") or ""), industry=str(info.get("industry") or ""), business_description=str(info.get("longBusinessSummary") or ""), security_type=data.get("security_type", "OPERATING_COMPANY"),
         exchange=str(info.get("fullExchangeName") or info.get("exchange") or ""), currency=str(data.get("currency") or info.get("currency") or ""),
         country=str(info.get("country") or ""), quote_type=str(info.get("quoteType") or ""),
-        metrics=metrics, histories=histories, periods=data.get("periods") or {},
+        metrics=metrics, histories=histories, periods=periods,
         sources=sources,
         source_nature={
             "revenue_growth": SourceNature.REPORTED if _number(provider_growth) else SourceNature.CALCULATED,
@@ -612,7 +627,9 @@ def snapshot_from_resolved_security(resolved: dict) -> CompanySnapshot:
         security_type=str(resolved.get("security_type") or "OPERATING_COMPANY"), exchange=str(resolved.get("exchange") or info.get("fullExchangeName") or info.get("exchange") or ""),
         currency=str(resolved.get("currency") or info.get("currency") or ""), country=str(info.get("country") or ""), quote_type=str(info.get("quoteType") or ""),
         metrics=metrics, histories={"revenue": revenue, "operating_income": operating, "fcf": fcf},
-        periods={"revenue": "Latest provider statement periods", "operating_income": "Latest provider statement periods", "fcf": "Latest provider statement periods"},
+        periods={"revenue": "Latest provider statement periods", "operating_income": "Latest provider statement periods", "fcf": "Latest provider statement periods",
+                 **{key: PROVIDER_PERIODS[key] for key, value in (("revenue_growth", info.get("revenueGrowth")), ("operating_margin", info.get("operatingMargins")),
+                                                                  ("gross_margin", info.get("grossMargins"))) if _number(value)}},
         sources={key: resolved.get("provider", "structured financial provider") for key in metrics},
         source_nature={
             "revenue_growth": SourceNature.REPORTED if _number(info.get("revenueGrowth")) else SourceNature.CALCULATED,
@@ -775,7 +792,7 @@ def collect_base_evidence(snapshot: CompanySnapshot, ledger: EvidenceLedger):
         nature = snapshot.source_nature.get(name, SourceNature.REPORTED)
         nature = nature if isinstance(nature, SourceNature) else SourceNature(nature)
         envelope = snapshot.evidence_envelopes.get(name, {})
-        unit = envelope.get("unit") or ("text" if isinstance(value, str) else "shares" if name == "shares" else "employees" if name in {"employees", "deployment_headcount"} else "units" if name == "units" else "unknown" if name in {"wafer_volume", "fab_capacity"} else unit)
+        unit = envelope.get("unit") or ("text" if isinstance(value, str) else "shares" if name == "shares" else "employees" if name in {"employees", "deployment_headcount"} else "units" if name == "units" else "unknown" if name in {"wafer_volume", "fab_capacity"} else "ratio" if name == "beta" else unit)
         fixture = envelope.get("source_status") == "FIXTURE" or "fixture" in snapshot.sources.get(name, "").lower()
         ledger.add(
             type=EvidenceType.FIXTURE if fixture else EvidenceType.FACT, tier=EvidenceTier.INDIRECT if fixture else EvidenceTier.DIRECT, metric=name,

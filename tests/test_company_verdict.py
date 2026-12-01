@@ -409,3 +409,28 @@ def test_a_large_move_after_the_weekly_window_is_stated():
     assert result["short"]["price"].endswith("; then +19% since 20 Nov")
     card["attribution"]["recent_move"]["since_window_end"]["stock_change"] = 0.02
     assert "since" not in cv.company_conclusion(card)["short"]["price"]
+
+
+def test_range_text_never_reads_x_to_x():
+    assert cv._range_text(5.61, 5.64, lambda v: f"{v:.1f}x") == "5.6x"
+    assert cv._range_text(5.6, 6.1, lambda v: f"{v:.1f}x") == "5.6x to 6.1x"
+
+
+def test_short_business_line_names_flat_filings_when_only_estimates_moved():
+    reading = {"kind": "noise", "price_change": -0.01, "parts": {}}
+    assert cv._short_lines("BETTER", reading, {}, None, "No change")["business"] == "Filings steady; analysts raising estimates"
+    assert cv._short_lines("BETTER", reading, {}, None, "Improving")["business"] == "Business getting better"
+
+
+def test_unfiled_newer_results_are_named_on_the_fundamentals_reading():
+    card = {"axes": {"fundamentals": {"missing": [], "detail": {"quarterly": {"status": "AVAILABLE", "quarter": "2026-07-26",
+                                                                               "newer_quarter_reported": "2026-10-26"}}}},
+            "next_catalysts": {"last_earnings": None}}
+    cv.mark_unfiled_results(card)
+    quarterly = card["axes"]["fundamentals"]["detail"]["quarterly"]
+    assert quarterly["newer_results_unfiled"] == "2026-10-26"
+    assert "not in the statements yet" in card["axes"]["fundamentals"]["missing"][0]
+    fresh = {"axes": {"fundamentals": {"detail": {"quarterly": {"status": "AVAILABLE", "quarter": "2026-09-30"}}}},
+             "next_catalysts": {"last_earnings": "2026-10-28"}}
+    cv.mark_unfiled_results(fresh)
+    assert "newer_results_unfiled" not in fresh["axes"]["fundamentals"]["detail"]["quarterly"]

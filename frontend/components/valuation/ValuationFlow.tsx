@@ -69,9 +69,14 @@ export function valuationFacts(report: ValuationReport) {
     growthBasis: typeof (fv as Json | undefined)?.growth_basis === "string" ? String((fv as Json).growth_basis) : null,
     fiscalYear: num(fv?.growth_inputs?.fiscal_year_growth) ?? (latestRevenue && prior ? latestRevenue / prior - 1 : null),
     threeYear: num(hb.three_year_revenue_cagr),
-    phased, weight, years: phased ? 10 : 5,
+    // Phased: the ten-year model's weight rises from 0 at the type's growth cap to 1 at cap + band. Quote the model that
+    // carries most of the weight, so a 7% ten-year weight is not described as a ten-year forecast.
+    phased, weight, years: phased && weight >= 0.5 ? 10 : 5,
     typeCap: num(fv?.type_cap) ?? num(fv?.cap),
-    modelY1: phased ? num(tenRows[0]?.revenue_growth) : num(assumption(report, "year_1_revenue_growth")?.value),
+    band: num((fv as Json | undefined)?.phase_in_band) ?? 0.1,
+    fiveY1: num(fiveRows[0]?.revenue_growth) ?? num(assumption(report, "year_1_revenue_growth")?.value),
+    tenY1: num(tenRows[0]?.revenue_growth),
+    modelY1: phased && weight >= 0.5 ? num(tenRows[0]?.revenue_growth) : num(fiveRows[0]?.revenue_growth) ?? num(assumption(report, "year_1_revenue_growth")?.value),
     modelCagr,
     currentMargin: num(hb.fcff_margin),
     targetMargin: num(assumption(report, "year_5_fcff_margin")?.value),
@@ -112,14 +117,14 @@ function PriceAssumesLine({ facts, card, money }: { facts: Facts; card: Card | n
   </>;
   if (facts.implied5y == null) return <p>The model could not solve for the growth today&apos;s price needs.</p>;
   return <>
-    <p>At {money(facts.price)} the price assumes sales grow <b>{pct(facts.implied5y)} a year for the next five years</b>.</p>
+    <p>At {money(facts.price)} the price assumes sales {facts.implied5y < -0.0005 ? "shrink" : "grow"} <b>{pct(Math.abs(facts.implied5y))} a year for the next five years</b>.</p>
     {card ? <GapBar gap={gapFromCard(card as unknown as Json)} /> : null}
     <ul className="tf-list vf-compare">
       {c.consensus != null ? <li><b>Analysts</b> expect {pct(c.consensus)} a year for two years{c.consensusFaded != null ? `; slowed in a straight line to 2.5% by year five, that averages ${pct(c.consensusFaded)} a year` : ""}.</li> : null}
       {c.history != null ? <li><b>Past three years</b> {pct(c.history)} a year{c.historyFaded != null ? `; slowed the same way, ${pct(c.historyFaded)} a year` : ""}.</li> : null}
       <li><b>Last 12 months</b> {pct(facts.observed)}{facts.fiscalYear != null ? `; latest fiscal year ${pct(facts.fiscalYear)}` : ""}.</li>
     </ul>
-    <p className="tf-sub">Fast growth usually slows, so the company page compares the price with these slowed figures (the green band), not with the last 12 months alone. The price needs the full {pct(facts.implied5y)} every year.</p>
+    <p className="tf-sub">Fast growth usually slows, so the company page compares the price with these slowed figures (the green band), not with the last 12 months alone.{facts.implied5y > 0.02 ? ` The price needs the full ${pct(facts.implied5y)} every year.` : " Here the price needs almost no growth at all."}</p>
   </>;
 }
 
@@ -214,11 +219,18 @@ export function ValuationOverviewFlow({ report, range, sandbox, comparison }: { 
 }
 
 function ModelPath({ facts }: { facts: Facts }) {
-  const blend = facts.phased && facts.weight < 0.995;
+  const tenShare = Math.round(facts.weight * 100);
+  const cap = facts.typeCap != null ? `${pct(facts.typeCap, 0)} a year, the limit a five-year forecast uses for this type of company` : "the five-year limit for this type of company";
+  const capped = facts.observed != null && facts.tenY1 != null && facts.tenY1 < facts.observed - 0.005;
+  const why = !facts.phased ? null
+    : facts.weight >= 0.995 ? `Sales grew ${pct(facts.observed)} over the last 12 months, well above ${cap}, so the model looks ten years out.`
+      : `Sales grew ${pct(facts.observed)} over the last 12 months, ${facts.observed != null && facts.typeCap != null && facts.observed - facts.typeCap < 0.02 ? "just" : ""} above ${cap}. The ten-year forecast gets more weight the further growth is above that limit (full weight at ${pct((facts.typeCap ?? 0) + facts.band, 0)}), so here it counts ${tenShare}% and the five-year forecast ${100 - tenShare}%.`;
   return <>
-    <p>Middle case: sales growth starts at {pct(facts.modelY1)}{facts.phased ? (facts.observed != null && facts.modelY1 != null && facts.modelY1 < facts.observed - 0.005 ? ` (the last 12 months' ${pct(facts.observed)}, capped at 50%)` : " (the last 12 months)") : ""} and slows in a straight line to {pct(facts.terminal)} by year {facts.years}, about {pct(facts.modelCagr)} a year over the first five; the cash-flow margin moves from {pct(facts.currentMargin)} to {pct(facts.targetMargin)}; future cash is discounted at {pct(facts.wacc)} a year.</p>
+    {facts.phased && facts.weight < 0.995
+      ? <p>Middle case, two forecasts blended: the five-year one ({100 - tenShare}%) starts sales growth at {pct(facts.fiveY1)} and slows it to about {pct(facts.terminal)} by year 5; the ten-year one ({tenShare}%) starts at {pct(facts.tenY1)}{capped ? ` (the last 12 months' ${pct(facts.observed)}, capped at 50%)` : ""} and slows to {pct(facts.terminal)} by year 10. Together about {pct(facts.modelCagr)} a year over the first five. The cash-flow margin moves from {pct(facts.currentMargin)} to {pct(facts.targetMargin)}; future cash is discounted at {pct(facts.wacc)} a year.</p>
+      : <p>Middle case: sales growth starts at {pct(facts.modelY1)}{facts.phased ? (capped ? ` (the last 12 months' ${pct(facts.observed)}, capped at 50%)` : " (the last 12 months)") : ""} and slows in a straight line to {pct(facts.terminal)} by year {facts.years}, about {pct(facts.modelCagr)} a year over the first five; the cash-flow margin moves from {pct(facts.currentMargin)} to {pct(facts.targetMargin)}; future cash is discounted at {pct(facts.wacc)} a year.</p>}
     <p className="tf-sub">
-      {facts.phased ? `Growth is above the ${pct(facts.typeCap, 0)} a five-year forecast allows for this type of company, so the model looks ten years out${blend ? ` (${Math.round(facts.weight * 100)}% ten-year, ${Math.round((1 - facts.weight) * 100)}% five-year)` : ""}. ` : ""}
+      {why ? `${why} ` : ""}
       {facts.spreadSource === "COMPANY_HISTORY" ? "Low and high cases move growth and margin by the company's own past swings." : "Low and high cases move growth, margin and discount rate by set steps."}
     </p>
   </>;
@@ -272,8 +284,8 @@ export function PriceAssumesFlow({ report, solver }: { report: ValuationReport; 
         </ol>
       </Step>
 
-      {facts.phased ? <Step n={3} title="Why a ten-year forecast" status={null} reading={null} links={[]}>
-        <p>Sales grew {pct(facts.observed)} over the last 12 months, above the {pct(facts.typeCap, 0)} a five-year forecast allows for this type of company. Five years is too short for growth that fast to slow down, so the price is read on a ten-year forecast{facts.weight < 0.995 ? `, weighted ${Math.round(facts.weight * 100)}% against ${Math.round((1 - facts.weight) * 100)}% for the five-year one` : ""}.</p>
+      {facts.phased ? <Step n={3} title={facts.weight >= 0.5 ? "Why a ten-year forecast" : "Why two forecasts are blended"} status={null} reading={null} links={[]}>
+        <p>Sales grew {pct(facts.observed)} over the last 12 months, above the {pct(facts.typeCap, 0)} a year a five-year forecast uses for this type of company. Five years can be too short for growth that fast to slow down, so a ten-year forecast is blended in: it gets more weight the further growth is above that limit (full weight at {pct((facts.typeCap ?? 0) + facts.band, 0)}). Here it counts {Math.round(facts.weight * 100)}%{facts.weight < 0.995 ? ` and the five-year forecast ${Math.round((1 - facts.weight) * 100)}%` : ""}.</p>
         {facts.fiveYearStatus === "NO_ECONOMIC_SOLUTION" && facts.fiveYearHigh != null ? <p className="tf-sub">On the five-year forecast alone, even 50% first-year growth gives {money(facts.fiveYearHigh)} a share, below today&apos;s price.</p> : null}
       </Step> : null}
 
