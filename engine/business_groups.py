@@ -70,7 +70,7 @@ GROUPS: dict[str, dict[str, Any]] = {
         "Provides wireless phone, broadband internet and cable TV services."]},
 }
 
-# Proposed 2026-12-01 from the prototype check, for the owner to confirm: the model was confident but wrong.
+# Confirmed by the owner 2026-12-01 (proposed from the prototype check): the model was confident but wrong.
 CORRECTIONS: dict[str, tuple[str, str]] = {
     "WDC": ("SEMIS", "Storage maker listed with the memory makers in the chip ETF; the model put it with data-center hardware."),
     "DELL": ("AI_INFRA", "Sells servers and storage for data centers; the model put it with chip makers."),
