@@ -73,13 +73,16 @@ const VALUATION_WORDS = {
   "Depends on which cash-flow measure": { now: "the reading now depends on the cash-flow measure", was: "depended on the measure" },
 };
 
+const FUNDAMENTALS_WORDS = { Improving: "getting better", Deteriorating: "getting weaker", Mixed: "mixed", "No change": "steady" };
+
 function flipHeadline(ticker, flip) {
   if (flip.axis === "valuation") {
     const to = VALUATION_WORDS[flip.to], from = VALUATION_WORDS[flip.from];
     return `${ticker} valuation: ${to?.now ?? `now ${lower(flip.to)}`} (was: ${from?.was ?? lower(flip.from)}).`;
   }
   if (flip.axis === "expectations") return `${ticker} analyst estimates: ${lower(flip.to.replace(/^Estimates /, ""))} (was: ${lower(flip.from.replace(/^Estimates /, ""))}).`;
-  return `${ticker} filings reading: ${lower(flip.to)} (was: ${lower(flip.from)}).`;
+  const word = (state) => FUNDAMENTALS_WORDS[state] ?? lower(state);
+  return `${ticker} business in the filings: ${word(flip.to)} (was: ${word(flip.from)}).`;
 }
 
 function flipWhy(h, flip) {
