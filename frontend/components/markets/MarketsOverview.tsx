@@ -5,6 +5,7 @@ import { holdingsBySector } from "../../lib/sector-holdings";
 import { loadTodayHoldings } from "../../lib/today-client";
 import { RotationPlane } from "./RotationPlane";
 import { sectorSentence, type SectorResearchObject } from "../../lib/market-research";
+import { RotationReading, type Rotation } from "./RotationReading";
 
 // Checklist 19.2: Markets opens on the whole market - the 11 GICS sectors against the S&P 500 - with
 // no sector preselected. Theme and asset ETFs (semiconductors, uranium, gold...) sit below as a second tier.
@@ -27,7 +28,7 @@ function tone(value: number | null | undefined) {
   if (value < -0.03) return "down-strong"; return "down";
 }
 
-export function MarketsOverview({ sectorList, asOf }: { sectorList: SectorResearchObject[]; asOf?: string | null }) {
+export function MarketsOverview({ sectorList, asOf, rotation }: { sectorList: SectorResearchObject[]; asOf?: string | null; rotation?: Rotation | null }) {
   const [horizon, setHorizon] = useState<Horizon>("rel1m");
   const [view, setView] = useState<"heat" | "map">("heat");
   const [held, setHeld] = useState<Record<string, string[]>>({});
@@ -45,6 +46,10 @@ export function MarketsOverview({ sectorList, asOf }: { sectorList: SectorResear
       <div className="mkt-horizons" role="tablist" aria-label="Period">{HORIZONS.map(([key, text]) => <button key={key} type="button" role="tab" aria-selected={horizon === key} className={horizon === key ? "active" : ""} onClick={() => setHorizon(key)}>{text}</button>)}</div>
     </header>
     {ranked.length ? <p className="mkt-read">Over {label}, {leaders.join(" and ")} led the S&amp;P 500; {laggards.join(" and ")} lagged it.</p> : null}
+    {rotation ? <section className="tdy-card mkt-rotation" aria-label="Where the money went">
+      <header><h2>Where the money went</h2><small>Chips, software and cybersecurity against the S&amp;P 500{rotation.as_of ? ` · to ${rotation.as_of}` : ""}</small></header>
+      <RotationReading rotation={rotation} />
+    </section> : null}
     <div className="mkt-viewswitch" role="tablist" aria-label="View">
       <button type="button" role="tab" aria-selected={view === "heat"} className={view === "heat" ? "on" : ""} onClick={() => setView("heat")}>Heatmap</button>
       <button type="button" role="tab" aria-selected={view === "map"} className={view === "map" ? "on" : ""} onClick={() => setView("map")}>Map</button>

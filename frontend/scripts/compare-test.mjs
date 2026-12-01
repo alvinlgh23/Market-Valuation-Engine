@@ -18,3 +18,16 @@ assert.deepEqual(sortHoldings(rows, "eps", 1).map((r) => r.ticker), ["C", "A", "
 assert.equal(COLUMNS.length, 8);
 assert.equal(COLUMNS.find((col) => col.key === "sales").cell(c({}), {}).text, "—");
 console.log("Compare: price gap (growth, bank, beyond model, split reading), sort both ways with missing last passed.");
+
+// Two side by side (2026-12-01): every measure for both, each card's own reading, nothing combined.
+import { pairRows } from "../lib/compare-model.ts";
+const nvda = { ticker: "NVDA", compare: c({ sectorEtf: "SMH", sectorRel: -0.11, states: { flow: "Money flowing out" } }) };
+const net = { ticker: "NET", compare: c({ sectorEtf: "CIBR", sectorRel: 0.032, states: { flow: "Mixed (not persistent)" } }) };
+const pairs = pairRows(nvda, net);
+assert.equal(pairs.length, COLUMNS.length);
+const sector = pairs.find((row) => row.key === "sector");
+assert.equal(sector.a.text, "−11.0%"); assert.equal(sector.b.text, "+3.2%");
+assert.equal(sector.aState, "Money flowing out"); assert.equal(sector.bState, "Mixed (not persistent)");
+assert.equal(pairs.find((row) => row.key === "move").aState, null);                                             // no axis, no reading
+assert.equal(pairRows({ ticker: "X" }, net)[0].a, null);                                                        // no stored card
+console.log("Compare: two side by side lines up every measure and reading without combining them passed.");

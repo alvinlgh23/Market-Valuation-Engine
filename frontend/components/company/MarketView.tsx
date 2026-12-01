@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { DriverBar, PriceDriversLegend } from "./PriceDrivers";
 import { concentration } from "../../lib/market-words";
+import { RotationReading, isRotation } from "../markets/RotationReading";
 
 // Market view (owner-approved 2026-11-27, was "Positioning"): how the market is treating the stock - the price split
 // over 1 and 3 months, what analysts expect, sector money flow, crowding, and macro exposure against its measured
@@ -60,6 +61,24 @@ function EpsLine({ trend }: { trend: Json }) {
   </svg>;
 }
 
+// Mock v2 (owner-approved 2026-12-01): the business group read from the company's description, shown so it can be checked.
+const GROUP_STATE: Record<string, string> = { GROUPED: "Grouped by its business description", OVERRIDE: "Corrected by hand", UNCLEAR: "Not grouped: too close to call", NOT_GROUPED: "Not grouped" };
+function BusinessGroup({ grouping }: { grouping: Json }) {
+  const state = str(grouping.state);
+  if (!state) return null;
+  const ranked = arr(grouping.ranked).map((row) => arr(row));
+  const anchors = arr(grouping.anchors).map(String);
+  const peers = arr(grouping.peers).map(String);
+  return <div className="mv-group">
+    <p className="mv-label">What it does: <b>{str(grouping.name) ?? GROUP_STATE[state] ?? state}</b>{str(grouping.etf) && (state === "GROUPED" || state === "OVERRIDE") ? <> · reads against {String(grouping.etf)}</> : null}</p>
+    <p className="mv-small">{GROUP_STATE[state] ?? state}{state === "GROUPED" && num(grouping.similarity) != null ? ` (similarity ${num(grouping.similarity)!.toFixed(3)}, ${num(grouping.gap)!.toFixed(3)} ahead of the next group).` : "."} {str(grouping.reason) ?? ""}</p>
+    {ranked.length ? <p className="mv-small">Nearest groups: {ranked.map(([g, v]) => `${String(g)} ${num(v)?.toFixed(3) ?? "—"}`).join(" · ")}</p> : null}
+    {peers.length ? <p className="mv-small">Same group: {peers.join(", ")}</p> : null}
+    {anchors.length ? <details className="mv-anchors"><summary>Sentences that define the group</summary><ul>{anchors.map((a) => <li key={a}>{a}</li>)}</ul></details> : null}
+    {str(grouping.version) ? <p className="mv-foot">Model and rules: {String(grouping.version)}. A change to them shows as a rules change.</p> : null}
+  </div>;
+}
+
 export function MarketView({ card }: { card: Json | null }) {
   if (!card) return <p className="eng-empty">Loading the judgment card…</p>;
   const axes = obj(card.axes);
@@ -90,6 +109,11 @@ export function MarketView({ card }: { card: Json | null }) {
   const nextEarnings = str(obj(card.next_catalysts).earnings);
   const lastEarnings = str(obj(card.next_catalysts).last_earnings);
   // Thesis-check flow (2026-11-30): this line used to read as the opposite of the overview's price-against-business label.
+  // 2026-12-01: breadth and volume used to be measured days behind the prices without saying so.
+  const rsDay = str(flow.relative_strength_as_of), sfDay = str(sf.as_of);
+  const flowDates = sfDay && rsDay && sfDay < rsDay
+    ? <span className="mv-lag">Prices to {day(rsDay)} · breadth and volume only to {day(sfDay)}</span>
+    : sfDay ? `Sector measures to ${day(sfDay)}` : undefined;
   const agreement = AGREEMENT_WORDS[str(obj(card.conclusion).agreement) ?? ""] ?? null;
 
   return <div className="mv">
@@ -135,7 +159,7 @@ export function MarketView({ card }: { card: Json | null }) {
       <p className="mv-foot">{str(exp.source) ?? "Yahoo Finance analyst estimates"}.</p>
     </Block>
 
-    <Block n={3} title={`Is money coming into the sector? (${etf})`} aside={str(sf.as_of) ? `Sector measures to ${sf.as_of}` : undefined}>
+    <Block n={3} title={`Is money coming into the sector? (${etf})`} aside={flowDates}>
       <div className="mv-two">
         <div>
           <p className="mv-label">{etf} against the S&amp;P 500 over one month: <b>{pct(num(flow.relative_strength), 1)}</b></p>
@@ -150,6 +174,8 @@ export function MarketView({ card }: { card: Json | null }) {
           <Stat label="Company vs sector, 3 months" value={pct(num(flow.company_vs_sector_3m), 1)} />
         </div>
       </div>
+      <BusinessGroup grouping={obj(card.business_group)} />
+      {isRotation(card.rotation) ? <div className="mv-rotation"><p className="mv-label">Where the money went</p><RotationReading rotation={card.rotation} compact /></div> : null}
       <p className="mv-foot">{str(sf.breadth_basis) ? `Breadth: ${sf.breadth_basis}. ` : ""}Not available: {arr(obj(axes.flow).missing).map(String).join("; ") || "—"}.</p>
     </Block>
 
