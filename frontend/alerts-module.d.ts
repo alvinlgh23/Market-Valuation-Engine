@@ -43,3 +43,15 @@ declare module "*today-feed.mjs" {
   export const KIND_LABEL: Record<string, string>;
   export function buildFeed(holdings: unknown[], when: { today: string; lastSeen: string }): { items: unknown[]; quietLine: string | null };
 }
+
+declare module "*telegram-digest.mjs" {
+  export const TELEGRAM_LIMIT: number;
+  export const SHORT_LINE: number;
+  export function escapeHtml(value: unknown): string;
+  export function shortDay(day: string | null | undefined): string;
+  export type DigestItem = { id: string; kind: string; ticker: string | null; tickers?: string[]; headline: string; why: string; isNew: boolean };
+  export function formatDigest(input: {
+    items: DigestItem[]; quietLine?: string | null; marketDate?: string | null; lastSeen?: string | null; spy?: number | null; regime?: string | null;
+    upcoming?: Array<{ kind: "earnings" | "fed"; ticker?: string; date: string }>; siteUrl: string; maxLength?: number;
+  }): { text: string; quiet: boolean };
+}

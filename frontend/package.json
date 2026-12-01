@@ -16,6 +16,7 @@
     "test:judgment-tone": "node scripts/judgment-tone-test.mjs",
     "test:alerts": "node scripts/alerts-test.mjs",
     "test:today-feed": "node scripts/today-feed-test.mjs",
+    "test:telegram-digest": "node scripts/telegram-digest-test.mjs && node --no-warnings --experimental-strip-types scripts/telegram-send-test.mjs",
     "test:macro": "node scripts/macro-coverage-test.mjs",
     "smoke:visualizations": "node scripts/visualization-smoke.mjs",
     "smoke:companies": "node scripts/universal-company-smoke.mjs",

@@ -7,6 +7,7 @@ import { guardedValuation, type ValuationOverrides } from "../../../lib/valuatio
 import { hasSavedResearch, validTicker, watchlistFile } from "../../../lib/stored";
 import { loadResearchSystem } from "../../../lib/research-server";
 import { loadToday } from "../../../lib/today-server";
+import { runDigest } from "../../../lib/telegram-send";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -167,6 +168,30 @@ function cleanCompanyName(raw: string) {
   return name.replace(/\s*&$/, " & Co.");
 }
 
+/** Telegram daily digest (owner only): the same since-your-last-look feed Today shows, sent once per market date.
+ *  Market date, S&P move and earnings come from the stored cards (loadToday); the regime from the research snapshot
+ *  and the next FOMC date from the events read, both best-effort. `dry=1` returns the text without sending. */
+async function telegramDigest(request: NextRequest) {
+  requireOwner(request, "send the Telegram digest");
+  const params = request.nextUrl.searchParams;
+  const result = await runDigest({
+    env: process.env,
+    stateFile: path.resolve(process.cwd(), "..", ".cache", "daily", "telegram.json"),
+    today: new Date().toLocaleDateString("en-CA"),
+    loadHoldings: async () => (await loadToday()).holdings,
+    loadFomc: async () => {
+      const events = await guardRead(() => runPythonJson<{ fomc?: { date?: string | null } }>(["-B", "company_verdict.py", "--events"], 180_000));
+      return events?.fomc?.date ?? null;
+    },
+    loadRegime: async () => {
+      const environment = (await guardRead(() => loadResearchSystem())).data as unknown as { environment?: { risk_regime?: { regime?: unknown } } };
+      const regime = environment.environment?.risk_regime?.regime;
+      return typeof regime === "string" && regime ? regime.toLowerCase() : null;
+    },
+  }, { dry: params.get("dry") === "1", since: params.get("since") });
+  return NextResponse.json(result, { status: result.status === "FAILED" ? 502 : 200 });
+}
+
 /** A cap or owner-only refusal as a plain JSON answer the pages can show. */
 function limitResponse(error: unknown) {
   if (error instanceof LimitError) return NextResponse.json({ status: "LIMITED", code: error.code, error: error.message }, { status: error.status });
@@ -180,6 +205,11 @@ export async function GET(request: NextRequest) {
 
 async function handleGet(request: NextRequest) {
   const action = request.nextUrl.searchParams.get("action");
+  if (action === "telegram-digest") {
+    // A GET never sends; it only previews (`dry=1`).
+    if (request.nextUrl.searchParams.get("dry") !== "1") return NextResponse.json({ status: "FAILED", errors: ["Send the digest with POST; GET only previews with dry=1."] }, { status: 405 });
+    return telegramDigest(request);
+  }
   if (action === "ticker-search") return NextResponse.json({ status: "OK", results: await searchTickers(request.nextUrl.searchParams.get("q") ?? "") });
   if (action === "market-story") {
     try {
@@ -280,6 +310,7 @@ export async function POST(request: NextRequest) {
 }
 
 async function handlePost(request: NextRequest) {
+  if (request.nextUrl.searchParams.get("action") === "telegram-digest") return telegramDigest(request);
   let body: { action?: string; ticker?: string; refresh?: boolean; overrides?: ValuationOverrides; tickers?: unknown };
   try {
     body = await request.json() as typeof body;
