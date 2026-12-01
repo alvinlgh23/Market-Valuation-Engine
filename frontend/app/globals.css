@@ -3911,3 +3911,12 @@ html, body, .rail-shell, .rail-shell .research-app-main, .app-rail, .rail-shell 
   .rail-shell .research-app-body { height: calc(100dvh - 56px - env(safe-area-inset-top, 0px)); }
   .rail-shell .research-app-main { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
 }
+
+/* 375px fixes (found by reading the code; /company needs live data): a later rule re-set .snapshot-question to
+   "190px 1fr" after the 900px media query had collapsed it, and 1fr tracks hold their content's min-width. */
+@media (max-width: 760px) {
+  .snapshot-question { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .snapshot-question > *, .snapshot-block, .snapshot-research-grid > * { min-width: 0; overflow-wrap: anywhere; }
+  .economics-dcf-bridge > header, .economics-dcf-bridge > button { grid-template-columns: minmax(0, 1fr) 15px minmax(0, 1fr); }
+  .economics-dcf-bridge > button > * { min-width: 0; }
+}
