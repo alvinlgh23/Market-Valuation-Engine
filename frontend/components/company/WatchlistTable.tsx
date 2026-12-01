@@ -57,8 +57,10 @@ function plainDriverTag(drv: Drivers | undefined, expectations?: string): { text
   const direction = /\bdrop\b/.test(drv.reading.label) ? "drop" : "rise";
   if (kind === "fundamentals") return { text: `Stock-specific ${direction} · ${estimatesWord(expectations)}`, tone: "fundamentals" };
   if (kind === "company") return { text: `Stock-specific ${direction} · ${estimatesWord(expectations)}`, tone: "company" };
-  if (kind === "watch") return { text: `Mostly market · some stock-specific ${direction}`, tone: "watch" };
-  if (kind === "noise") return { text: "Moved with market & sector", tone: "calm" };
+  // The engine's own short tag (price_attribution.price_reading), so every surface says the same thing as the company
+  // page. "Mostly market" was wrong for a moderate company move (NVDA 2026-12-01: company −21.6% of −30.7%).
+  if (kind === "watch") return { text: drv.reading.short ?? `Some company ${direction}`, tone: "watch" };
+  if (kind === "noise") return { text: drv.reading.short ?? "Normal range", tone: "calm" };
   return { text: "Driver history pending", tone: "calm" };
 }
 

@@ -58,5 +58,6 @@ export function big(value: unknown, currency = "USD"): string {
   if (abs >= 1e12) return `${sign}${prefix}${(abs / 1e12).toFixed(2)}T`;
   if (abs >= 1e9) return `${sign}${prefix}${(abs / 1e9).toFixed(2)}B`;
   if (abs >= 1e6) return `${sign}${prefix}${(abs / 1e6).toFixed(1)}M`;
-  return `${sign}${prefix}${abs.toLocaleString("en-US")}`;
+  // Below a million: whole units ("$420,469", not "$420,468.774"); thousands keep no decimals either.
+  return `${sign}${prefix}${abs.toLocaleString("en-US", { maximumFractionDigits: abs >= 1000 ? 0 : 2 })}`;
 }

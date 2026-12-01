@@ -54,7 +54,7 @@ export function formatValue(value: unknown, unit = ""): string {
   if (typeof value !== "number") return "—";
   if (unit === "decimal") return `${(value * 100).toFixed(1)}%`;
   if (unit === "multiple") return `${value.toFixed(2)}×`;
-  if (unit === "currency/employee") return `${value.toLocaleString("en-US", { maximumFractionDigits: 2 })} currency units/employee`;
+  if (unit === "currency/employee") return `$${value.toLocaleString("en-US", { maximumFractionDigits: 0 })} per employee`;
   if (unit === "currency") return `$${value.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
   return value.toLocaleString("en-US", { maximumFractionDigits: 2 });
 }

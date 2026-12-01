@@ -30,6 +30,7 @@ YEAR_TOLERANCE = 20
 # Walkthrough 2026-11-26: a beat or miss of half the forecast or more is usually a one-off item (CRM, Jul 2026:
 # $5.90 against $3.27 while reported EPS also jumped), so it is flagged rather than read as the business.
 OUTSIZED_SURPRISE = 0.5
+NEWER_QUARTER_DAYS = 45      # an EPS quarter this many days after the statements' latest quarter is a newer quarter
 
 def _num(value: Any) -> float | None:
     return float(value) if isinstance(value, (int, float)) and math.isfinite(value) else None
@@ -151,6 +152,16 @@ def read(income: dict[str, dict[str, Any]], cashflow: dict[str, dict[str, Any]],
     finances = health(fcf_ttm, net_debt, ebitda_ttm, is_bank)
     shift = change(acceleration, margin_change, growth_before)
     eps = surprise or {}
+    # Walkthrough 2026-12-01: the estimates feed can carry a quarter the statements do not have yet (NVDA reported the
+    # quarter to Oct while the statements still ended in Jul). Then the EPS surprise is for a different quarter: it is
+    # kept out of this quarter's line and the newer, not-yet-filed quarter is named.
+    newer = None
+    try:
+        eps_quarter = dt.date.fromisoformat(str(eps.get("quarter"))[:10]) if eps.get("quarter") else None
+    except ValueError:
+        eps_quarter = None
+    if eps_quarter is not None and (eps_quarter - quarter).days > NEWER_QUARTER_DAYS:
+        newer, eps = eps_quarter.isoformat(), {}
     eps_surprise = _num(eps.get("surprisePercent"))
     parts = []
     if growth is not None:
@@ -167,6 +178,8 @@ def read(income: dict[str, dict[str, Any]], cashflow: dict[str, dict[str, Any]],
     elif eps_surprise is not None:
         parts.append(f"earnings per share {'beat' if eps_surprise >= 0 else 'missed'} forecasts by {abs(eps_surprise) * 100:.0f}%")
     summary = f"Quarter to {quarter:%b %Y}: " + "; ".join(parts) + "." if parts else f"Quarter to {quarter:%b %Y}."
+    if newer:
+        summary += f" Results for the quarter to {dt.date.fromisoformat(newer):%b %Y} are reported but not in the statements yet."
     money = ""
     if finances["state"] in {"STRONG", "FAIR", "WEAK"}:
         money = f" Finances {finances['label'].lower()}: {finances['reason']}" + (f" (free cash flow {_money(fcf_ttm)} over four quarters)." if fcf_ttm is not None else ".")
@@ -174,7 +187,7 @@ def read(income: dict[str, dict[str, Any]], cashflow: dict[str, dict[str, Any]],
             "revenue_acceleration": acceleration, "operating_margin": margin, "operating_margin_year_ago": margin_prior, "margin_change": margin_change,
             "eps_actual": _num(eps.get("epsActual")), "eps_estimate": _num(eps.get("epsEstimate")), "eps_surprise": eps_surprise, "eps_surprise_outsized": outsized,
             "fcf_quarter": fcf[-1][1] if fcf else None, "fcf_ttm": fcf_ttm, "net_debt": net_debt, "ebitda_ttm": ebitda_ttm,
-            "health": finances, "change": shift, "summary": summary + money,
+            "health": finances, "change": shift, "summary": summary + money, "newer_quarter_reported": newer,
             "rules": {"health": "Strong: positive free cash flow over four quarters and net debt under 2x EBITDA or net cash. Weak: negative free cash flow or net debt over 4x EBITDA. Fair: in between. Banks: not applicable.",
                       "change": "Improving or deteriorating: sales growth faster or slower than last quarter's by more than 3 points or a fifth of that growth rate, whichever is larger, or operating margin more than 1 point higher or lower than a year earlier."}}
 
@@ -198,4 +211,6 @@ def collect(ticker: str, is_bank: bool = False) -> dict[str, Any]:
         latest = history.dropna(subset=["epsActual"]).tail(1)
         if not latest.empty:
             surprise = {key: (value.item() if hasattr(value, "item") else value) for key, value in latest.iloc[0].to_dict().items()}
+            index = latest.index[0]
+            surprise["quarter"] = index.date().isoformat() if hasattr(index, "date") else str(index)[:10]
     return read(_frame_rows(income), _frame_rows(cashflow), _frame_rows(balance), surprise, is_bank)

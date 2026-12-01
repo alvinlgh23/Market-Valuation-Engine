@@ -82,7 +82,7 @@ function pricedGrowth(report: ValuationReport): { headline: string; detail: stri
   const observed = report.fair_value?.observed_growth ?? report.historical_base.current_provider_revenue_growth ?? null;
   if (rev.status === "NO_ECONOMIC_SOLUTION") return { headline: "Price is above the model's best case", detail: "Even 50% first-year sales growth at the base margin and discount rate does not reach today's price." };
   if (implied == null) return { headline: "No reading of what the price assumes", detail: "The model could not solve for the growth the price needs." };
-  return { headline: `Prices in ${pct(implied)} sales growth a year for 5 years`, detail: observed != null ? `Sales grew ${pct(observed)} over the last 12 months. The company page compares this with analysts' and past growth, both faded to year 5.` : "The company page compares this with analysts' and past growth, both faded to year 5." };
+  return { headline: implied < -0.0005 ? `Prices in sales shrinking ${pct(-implied)} a year for 5 years` : `Prices in ${pct(implied)} sales growth a year for 5 years`, detail: observed != null ? `Sales grew ${pct(observed)} over the last 12 months. The company page compares this with analysts' and past growth, both faded to year 5.` : "The company page compares this with analysts' and past growth, both faded to year 5." };
 }
 
 const RANGE_WORDS: Record<string, string> = {
@@ -174,12 +174,12 @@ export function InteractiveValuationSandbox({ report, inFlow = false }: { report
           <label>
             <div><span>First-year sales growth</span><strong>{pct(growth)}</strong></div>
             <input type="range" min={-0.10} max={0.55} step={0.005} value={growth} onChange={(e) => setGrowth(Number(e.target.value))} />
-            <small>Model: {pct(defaultGrowth)}, slowing to {pct(terminal)} by year {extWeight > 0 ? 10 : 5}{Number.isFinite(observedGrowth) ? ` · last 12 months: ${pct(observedGrowth)}` : ""}</small>
+            <small>Model: {pct(defaultGrowth)}, slowing to {pct(terminal)} by year {extWeight >= 0.5 ? 10 : 5}{Number.isFinite(observedGrowth) ? ` · last 12 months: ${pct(observedGrowth)}` : ""}</small>
           </label>
           <label>
             <div><span title="Free cash flow to the firm as a share of sales">Long-run cash-flow margin</span><strong>{pct(margin)}</strong></div>
             <input type="range" min={0.04} max={0.55} step={0.005} value={margin} onChange={(e) => setMargin(Number(e.target.value))} />
-            <small>Model: {pct(defaultMargin)} by year {extWeight > 0 ? 10 : 5} · latest fiscal year: {pct(currentMargin)}</small>
+            <small>Model: {pct(defaultMargin)} by year {extWeight >= 0.5 ? 10 : 5} · latest fiscal year: {pct(currentMargin)}</small>
           </label>
           <label>
             <div><span title="Weighted average cost of capital">Discount rate</span><strong>{pct(wacc)}</strong></div>
@@ -243,7 +243,7 @@ function EconomicsModelMarket({ report, inFlow = false }: { report: ValuationRep
   const rows = [
     { label: "Sales growth", business: f.observed, businessNote: "last 12 months", model: f.modelY1, modelNote: `first year, then slowing to ${pct(f.terminal)} by year ${f.years} (${pct(f.modelCagr)} a year over five)`,
       price: f.implied5y, priceNote: f.status === "NO_ECONOMIC_SOLUTION" ? "above the model's reach" : `a year for five years (first year ${pct(f.impliedY1)})`, review: compare(f.observed, f.modelY1, 0.02) },
-    { label: "Cash-flow margin", business: f.currentMargin, businessNote: "latest fiscal year", model: f.targetMargin, modelNote: `by year ${f.years}`,
+    { label: "Cash-flow margin", business: f.currentMargin, businessNote: "latest fiscal year: after-tax operating profit plus depreciation, minus capital spending, as a share of sales (Financials' free-cash-flow margin is measured from the cash-flow statement, so it can differ)", model: f.targetMargin, modelNote: `by year ${f.years}`,
       price: f.targetMargin, priceNote: "kept at the model's figure", review: compare(f.currentMargin, f.targetMargin, 0.03) },
     { label: "New shares a year", business: observedShares, businessNote: observedShares != null && observedShares < 0 ? `${dilutionPeriod(report.historical_base.diluted_share_history).toLowerCase()} (buybacks)` : dilutionPeriod(report.historical_base.diluted_share_history).toLowerCase(),
       model: f.dilution, modelNote: "every year", price: f.dilution, priceNote: "kept at the model's figure", review: compare(observedShares, f.dilution, 0.005) },

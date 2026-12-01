@@ -76,3 +76,13 @@ def test_an_outsized_eps_gap_is_flagged_not_read_as_a_beat():
     assert result["eps_surprise_outsized"] is True
     assert "beat forecasts" not in result["summary"] and "($5.90 against $3.27)" in result["summary"]
     assert q.read(income, {}, {}, {"epsActual": 1.1, "epsEstimate": 1.0, "surprisePercent": 0.1})["eps_surprise_outsized"] is False
+
+
+def test_eps_surprise_for_a_newer_quarter_is_not_mixed_into_this_quarter():
+    """Walkthrough 2026-12-01: the estimates feed had NVDA's quarter to Oct while the statements ended in Jul."""
+    income = {"Total Revenue": rows([100, 100, 100, 100, 110, 115, 125]), "Operating Income": rows([10, 10, 10, 10, 12, 13, 15])}
+    newer = q.read(income, {}, {}, {"epsActual": 1.1, "epsEstimate": 1.0, "surprisePercent": 0.1, "quarter": "2026-12-31"})
+    assert newer["eps_surprise"] is None and newer["newer_quarter_reported"] == "2026-12-31"
+    assert "not in the statements yet" in newer["summary"]
+    same = q.read(income, {}, {}, {"epsActual": 1.1, "epsEstimate": 1.0, "surprisePercent": 0.1, "quarter": "2026-09-30"})
+    assert same["eps_surprise"] == 0.1 and same["newer_quarter_reported"] is None

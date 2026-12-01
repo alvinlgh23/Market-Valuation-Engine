@@ -267,7 +267,8 @@ def _range_text(low: float | None, high: float | None, fmt) -> str:
     if low is None or high is None:
         return "n/a"
     low, high = sorted((low, high))
-    return fmt(low) if abs(high - low) < 1e-9 else f"{fmt(low)} to {fmt(high)}"
+    # Compare what is shown: 5.61x and 5.64x both read "5.6x", and "5.6x to 5.6x" reads as a typo (2026-12-01).
+    return fmt(low) if fmt(low) == fmt(high) else f"{fmt(low)} to {fmt(high)}"
 
 
 ROE_BAND = 0.02   # implied vs latest ROE within two points reads as "roughly matches"
@@ -949,6 +950,7 @@ def build_card(ticker: str, environment: dict[str, Any], core: dict[str, Any], s
     }
     # The price reading's own run, from the attribution rows recorded with each card (kind: noise / watch / company ...).
     card["history"]["price_reading"] = label_run(store.rows(f"attribution.{ticker}.3m"), card["price_reading"]["kind"], today.isoformat(), "price_attribution")
+    mark_unfiled_results(card)
     link_macro_axis_to_drivers(card)
     card["conclusion"] = company_conclusion(card)
     # AI model plan, phase B: inputs the what-if formula needs, so a model's scenario can be valued later without refetching.
@@ -1067,6 +1069,33 @@ def attach_ai(card: dict[str, Any], today: dt.date) -> None:
                            "numbers are checked against this card; scenario values come from the valuation page's formula."}
 
 
+UNFILED_GAP_DAYS = 45
+
+
+def mark_unfiled_results(card: dict[str, Any]) -> None:
+    """Walkthrough 2026-12-01: NVDA reported on 17 Nov, but the quarterly figures still covered the quarter to 31 Jul
+    (the 10-Q was not filed yet), and nothing said so. When the company has reported since the quarter on file
+    (more than UNFILED_GAP_DAYS after it ended), the fundamentals reading names it: these figures are a quarter old."""
+    fundamentals = (card.get("axes") or {}).get("fundamentals") or {}
+    quarterly = (fundamentals.get("detail") or {}).get("quarterly")
+    last = (card.get("next_catalysts") or {}).get("last_earnings")
+    if not isinstance(quarterly, dict) or quarterly.get("status") != "AVAILABLE" or not quarterly.get("quarter"):
+        return
+    if quarterly.get("newer_quarter_reported"):         # the estimates feed already has the next quarter's results
+        last = last or quarterly["newer_quarter_reported"]
+    if not last:
+        return
+    try:
+        gap = (dt.date.fromisoformat(str(last)[:10]) - dt.date.fromisoformat(str(quarterly["quarter"])[:10])).days
+    except ValueError:
+        return
+    if gap > UNFILED_GAP_DAYS:
+        quarterly["newer_results_unfiled"] = str(last)[:10]
+        note = (f"Newer results were reported ({last}), but the figures for that quarter are not in the statements yet; "
+                f"this reading still uses the quarter to {quarterly['quarter']}.")
+        fundamentals.setdefault("missing", []).append(note)
+
+
 def link_macro_axis_to_drivers(card: dict[str, Any]) -> None:
     """Walkthrough 2026-11-26: META's macro axis said "no confirmed exposure" while its price drivers put -18.5% on
     credit. They answer different questions (what is confirmed to matter ahead vs what the price moved with), so the
@@ -1128,9 +1157,14 @@ def company_conclusion(card: dict[str, Any]) -> dict[str, Any]:
     if expectations.get("state") in ("Estimates rising", "Estimates falling", "Estimates stable or mixed") and up is not None and down is not None:
         verb = {"Estimates rising": "raised", "Estimates falling": "cut", "Estimates stable or mixed": "held"}[expectations["state"]]
         facts.append(f"analysts {verb} next year's estimates ({up} up, {down} down in 30 days)")
+    # Owner walkthrough 2026-12-01: with flat filings, "getting better" rests on analysts alone; say so (NET read
+    # "Business getting better" on the company page and "filings steady" on the watchlist).
+    estimates_only = direction in ("BETTER", "WORSE") and fundamentals.get("state") in ("No change", "Mixed")
     lead = {"BETTER": "The business is getting better", "WORSE": "The business is getting weaker",
             "MIXED": _mixed_lead(fundamentals.get("state"), expectations.get("state")),
             "UNKNOWN": "There is not enough business data for a reading"}[direction]
+    if estimates_only:
+        lead = _mixed_lead(fundamentals.get("state"), expectations.get("state"))
     sentences.append(f"{lead}: {', '.join(facts)}." if facts else f"{lead}.")
     change, kind, parts = _num(reading.get("price_change")), reading.get("kind"), reading.get("parts") or {}
     agreement = "UNCLEAR"
@@ -1189,14 +1223,17 @@ def company_conclusion(card: dict[str, Any]) -> dict[str, Any]:
         sentences.append("What the price assumes depends on which of two cash-flow measures is used, so there is no single valuation reading.")
     elif state == "Fair value withheld":
         sentences.append("There is no valuation reading for this company yet.")
-    return {"sentences": sentences, "business": direction, "agreement": agreement, "short": _short_lines(direction, reading, valuation, recent_since(card)),
+    return {"sentences": sentences, "business": direction, "agreement": agreement, "short": _short_lines(direction, reading, valuation, recent_since(card), fundamentals.get("state")),
             "note": "Built from the readings below by fixed rules. A description of the data, not a forecast or a recommendation."}
 
 
-def _short_lines(direction: str, reading: dict[str, Any], valuation: dict[str, Any], since: dict[str, Any] | None = None) -> dict[str, str | None]:
+def _short_lines(direction: str, reading: dict[str, Any], valuation: dict[str, Any], since: dict[str, Any] | None = None,
+                 fundamentals: str | None = None) -> dict[str, str | None]:
     """P20 item 11: the same conclusion in three short pieces, for the Today page's one line per holding."""
     business = {"BETTER": "Business getting better", "WORSE": "Business getting weaker", "MIXED": "Business mixed",
                 "UNKNOWN": None}[direction]
+    if direction in ("BETTER", "WORSE") and fundamentals in ("No change", "Mixed"):
+        business = f"Filings steady; analysts {'raising' if direction == 'BETTER' else 'cutting'} estimates"
     change, kind = _num(reading.get("price_change")), reading.get("kind")
     price = None
     if change is not None:
@@ -1351,7 +1388,8 @@ def _cached_watchlist_enrichment(tickers: list[str]) -> dict[str, dict[str, Any]
             found = vd.get("conclusion") if isinstance(vd.get("conclusion"), dict) else None
             if found:
                 conclusion = {"agreement": found.get("agreement"), "business": found.get("business"), "short": found.get("short") or _short_lines(found.get("business") or "UNKNOWN", vd.get("price_reading") or {},
-                                                                                          (vd.get("axes") or {}).get("valuation") or {}, recent_since(vd)),
+                                                                                          (vd.get("axes") or {}).get("valuation") or {}, recent_since(vd),
+                                                                                          ((vd.get("axes") or {}).get("fundamentals") or {}).get("state")),
                               "card_date": vd.get("generated_on")}
             op = vd.get("operating") or {}
             if isinstance(op, dict) and op.get("constraint"):
