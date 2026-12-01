@@ -3900,3 +3900,14 @@ html, body, .rail-shell, .rail-shell .research-app-main, .app-rail, .rail-shell 
   .valuation-triad-table article > div:nth-of-type(3)::before { content: "The price needs"; }
   .valuation-triad-table article > .valuation-badge { justify-self: start; }
 }
+
+/* PWA safe areas (viewport-fit=cover + black-translucent status bar): keep the top bar clear of the notch and
+   scrolling content clear of the home indicator. env() is 0 in a normal browser tab, so nothing changes there. */
+.rail-shell .research-app-main { padding-bottom: env(safe-area-inset-bottom, 0px); }
+.command-surface-backdrop { padding-top: calc(12vh + env(safe-area-inset-top, 0px)); }
+@media (max-width: 760px) {
+  .rail-shell { grid-template-rows: calc(56px + env(safe-area-inset-top, 0px)) minmax(0, 1fr); }
+  .app-rail { padding-top: env(safe-area-inset-top, 0px); padding-left: calc(10px + env(safe-area-inset-left, 0px)); padding-right: calc(10px + env(safe-area-inset-right, 0px)); box-sizing: border-box; }
+  .rail-shell .research-app-body { height: calc(100dvh - 56px - env(safe-area-inset-top, 0px)); }
+  .rail-shell .research-app-main { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+}
