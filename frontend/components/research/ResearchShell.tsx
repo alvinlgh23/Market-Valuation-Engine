@@ -21,7 +21,8 @@ export type ResearchDataState = "LIVE" | "CACHED" | "DEMO" | "FIXTURE" | "STALE"
 const PRIMARY = [
   ["dashboard", "Today", "Today", "/"],
   ["companies", "Watchlist", "Watchlist", "/companies"],
-  ["markets", "Market context", "Markets", "/markets"]
+  ["markets", "Market context", "Markets", "/markets"],
+  ["track-record", "Track record", "Track record", "/track-record"]
 ] as const;
 const TOP_LEVEL: Record<string, string> = { dashboard: "dashboard", overview: "dashboard", company: "companies", companies: "companies", valuation: "companies", macro: "markets", markets: "markets", labs: "markets" };
 
@@ -72,6 +73,7 @@ function RailIcon({ name }: { name: string }) {
     dashboard: <><path d="M4 10.5 12 4l8 6.5" /><path d="M6 9v10h12V9" /></>,
     companies: <><path d="M8 6h12M8 12h12M8 18h12" /><circle cx="4.5" cy="6" r=".9" /><circle cx="4.5" cy="12" r=".9" /><circle cx="4.5" cy="18" r=".9" /></>,
     markets: <><circle cx="12" cy="12" r="8" /><path d="M4 12h16M12 4c2.5 2.4 2.5 13.6 0 16M12 4c-2.5 2.4-2.5 13.6 0 16" /></>,
+    "track-record": <><path d="M5 4v16h14" /><path d="m8 15 3-4 3 2 4-6" /></>,
     search: <><circle cx="11" cy="11" r="6" /><path d="m20 20-4.5-4.5" /></>
   };
   return <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;

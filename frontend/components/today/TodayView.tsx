@@ -127,7 +127,7 @@ function Timeline({ events, holdings, trackCheck, today }: { events: WatchlistEv
     const fed = events?.fomc?.date, nf = daysBetween(today, fed);
     if (fed && nf != null && nf >= 0 && nf <= 21) out.push({ day: fed, inDays: nf, kind: "fed", title: "Fed rate decision", href: "/macro" });
     const nt = daysBetween(today, trackCheck);
-    if (trackCheck && nt != null && nt >= 0 && nt <= 30) out.push({ day: trackCheck, inDays: nt, kind: "track", title: "First 1-month check of the valuation reading", href: "/companies" });
+    if (trackCheck && nt != null && nt >= 0 && nt <= 30) out.push({ day: trackCheck, inDays: nt, kind: "track", title: "First 1-month check of the valuation reading", href: "/track-record" });
     return out.sort((a, b) => a.inDays - b.inDays);
   }, [events, holdings, trackCheck, today]);
   return <Card title="Next three weeks" className="tdy-timeline-card" aside={<small>Earnings, the Fed and our own track-record checks</small>}>

@@ -60,3 +60,18 @@ def test_missing_prices_are_not_counted_as_zero(tmp_path):
     results = tr.score(tr.spells(store), lambda s, p: None, dt.date(2026, 11, 26))
     assert results["groups"]["RICH"]["horizons"]["1m"]["matured"] == 0
     assert "median_excess" not in results["groups"]["RICH"]["horizons"]["1m"]
+
+
+def test_every_spell_is_listed_and_only_matured_horizons_carry_a_return(tmp_path):
+    store = store_with(tmp_path, [("AAA", "2025-01-06", RICH), ("AAA", "2025-01-07", CHEAP), ("BBB", "2026-11-23", RICH)])
+    frames = {"SPY": prices("2025-01-06", 0.001), "AAA": prices("2025-01-06", 0.0)}
+    results = tr.score(tr.spells(store), lambda s, p: frames.get(s), dt.date(2026, 11, 26))
+    rows = results["spells"]
+    assert [(r["ticker"], r["date"], r["group"]) for r in rows] == [("AAA", "2025-01-06", "RICH"), ("AAA", "2025-01-07", "CHEAP"), ("BBB", "2026-11-23", "RICH")]
+    assert rows[0]["label"] == RICH and set(rows[0]["due"]) == {"1m", "3m", "6m", "12m"} and rows[2]["due"]["1m"] == "2026-12-22"
+    assert rows[0]["excess"]["1m"] is not None and abs(rows[0]["excess"]["1m"] - (-(1.001 ** 21 - 1))) < 1e-9
+    assert rows[0]["excess"]["12m"] is not None                      # 2025-01-06 + 252 sessions is before 2026-11-26
+    assert rows[2]["excess"] == {"1m": None, "3m": None, "6m": None, "12m": None}   # nothing interim, ever
+    # the old fields are untouched
+    assert results["groups"]["RICH"]["spells"] == 2 and results["groups"]["RICH"]["horizons"]["1m"]["matured"] == 1
+    assert set(results) == {"as_of", "min_spells", "min_tickers", "benchmark", "groups", "spells", "method"}

@@ -104,6 +104,7 @@ def score(all_spells: list[dict[str, Any]], fetch: Callable[[str, str], Any] | N
             if frame is not None and not getattr(frame, "empty", True):
                 histories[symbol] = frame
     groups: dict[str, Any] = {}
+    excess_by_spell: dict[tuple[str, str], dict[str, float | None]] = {}   # (ticker, date) -> {horizon: matured excess}
     for group in ("RICH", "MATCHES", "CHEAP"):
         members = [s for s in all_spells if s["group"] == group]
         horizons = {}
@@ -115,6 +116,7 @@ def score(all_spells: list[dict[str, Any]], fetch: Callable[[str, str], Any] | N
                 value = forward_excess(s, histories[s["ticker"]], histories["SPY"], days)
                 if value is not None:
                     values.append((s["ticker"], value))
+                    excess_by_spell.setdefault((s["ticker"], s["date"]), {})[name] = value
             tickers = {t for t, _ in values}
             tested = len(values) >= MIN_SPELLS and len(tickers) >= MIN_TICKERS
             pending = [due_date(s["date"], days) for s in members if due_date(s["date"], days) > today.isoformat()]
@@ -129,8 +131,12 @@ def score(all_spells: list[dict[str, Any]], fetch: Callable[[str, str], Any] | N
             horizons[name] = result
         groups[group] = {"spells": len(members), "companies": len({s["ticker"] for s in members}),
                          "since": min((s["date"] for s in members), default=None), "horizons": horizons}
+    rows = [{"ticker": s["ticker"], "date": s["date"], "label": s["label"], "group": s["group"],
+             "due": {name: due_date(s["date"], days) for name, days in HORIZONS},
+             "excess": {name: excess_by_spell.get((s["ticker"], s["date"]), {}).get(name) for name, _ in HORIZONS}}
+            for s in sorted(all_spells, key=lambda s: (s["date"], s["ticker"]))]
     return {"as_of": today.isoformat(), "min_spells": MIN_SPELLS, "min_tickers": MIN_TICKERS,
-            "benchmark": "SPY", "groups": groups,
+            "benchmark": "SPY", "groups": groups, "spells": rows,
             "method": "Each run of one reading per company counts once, on its first day; return minus the S&P 500 "
                       "over the next 1, 3, 6 and 12 months of trading days. Tested only with at least "
                       f"{MIN_SPELLS} matured runs from {MIN_TICKERS} companies. No historical backfill."}
