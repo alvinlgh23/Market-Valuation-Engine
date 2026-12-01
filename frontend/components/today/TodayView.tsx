@@ -2,24 +2,23 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { attentionItems, buildAlerts, dataAge, marketRead, type Alert } from "../../lib/alerts.mjs";
+import { buildAlerts, dataAge, marketRead, type Alert } from "../../lib/alerts.mjs";
+import { KIND_LABEL, KIND_RULES, buildFeed } from "../../lib/today-feed.mjs";
 import type { ResearchSystem } from "../../lib/research-system-types";
 import { loadWatchlistDrivers, type DriverRow } from "../../lib/watchlist-drivers";
 import { loadWatchlistSummary, resetWatchlistLoaders, type SummaryRow } from "../../lib/watchlist-summary";
 import { refreshLine, useDailyRefresh } from "../../lib/daily-refresh";
 import { loadWatchlistEvents, type WatchlistEvents } from "../../lib/watchlist-events";
 import {
-  AGREEMENT_LABEL, BUSINESS_COLUMNS, FOCUS_RULE, VALUE_ROWS, businessColumn, daysBetween, focusItems, shortDay, signed, valueRow,
-  type Change, type FocusItem, type TodayHolding, type TodayPayload,
+  AGREEMENT_LABEL, BUSINESS_COLUMNS, VALUE_ROWS, businessColumn, daysBetween, shortDay, signed, valueRow,
+  type TodayHolding, type TodayPayload,
 } from "../../lib/today-model";
 import { Criteria } from "./Criteria";
-import { GapBar } from "../ui/GapBar";
-import { factHeadline } from "../../lib/headline";
 import { loadTodayHoldings, resetTodayHoldings } from "../../lib/today-client";
 
-// Today (owner-approved redesign, 2026-11-27): what changed and what deserves a look, in about 30 seconds.
-// 1 status band · 2 exceptions only · 3 next 21 days · 4 holdings at a glance. The full list lives in Watchlist,
-// sectors and themes in Markets, the full market story in Macro.
+// Today (owner-approved redesign, 2026-12-01): what changed since the last look, in about 30 seconds.
+// 1 holdings strip · 2 change feed · 3 what the filings say · 4 next 21 days · 5 three-month view (closed).
+// The full list lives in Watchlist, sectors and themes in Markets, the full market story in Macro.
 
 function coreHoldings(): Set<string> {
   try {
@@ -33,71 +32,82 @@ function Card({ title, aside, children, className = "", label }: { title?: strin
   return <section className={`tdy-card ${className}`} aria-label={label ?? title}>{title ? <header><h2>{title}</h2>{aside}</header> : null}{children}</section>;
 }
 
-// ---- 1. Status band -------------------------------------------------------------------------------------------
-function StatusBand({ read, counts, pattern, loading }: { read: ReturnType<typeof marketRead>; counts: Array<{ text: string; tone: string }>; pattern: Alert | null; loading: boolean }) {
-  return <section className="tdy-band" aria-label="Today in one line">
-    <div className="tdy-band-main">
+// ---- 1. Holdings strip ------------------------------------------------------------------------------------------
+type FeedItem = {
+  id: string; date: string; ticker: string | null; tickers?: string[]; kind: string; headline: string; why: string; detail?: string; isNew: boolean; href: string;
+  ai?: { note: string; quote: string | null; model: string | null; form: string | null; url: string | null };
+};
+
+function HoldingsStrip({ holdings, movers, core, read, loading }: { holdings: TodayHolding[]; movers: Set<string>; core: Set<string>; read: ReturnType<typeof marketRead>; loading: boolean }) {
+  const first = holdings.find((h) => h.day?.to);
+  const day = first?.day;
+  const label = day?.to ? `${shortDay(day.to)} close${day.tradingDays != null && day.tradingDays > 1 ? `, since ${shortDay(day.from)}` : ""}` : null;
+  return <section className="tdy-strip" aria-label="Last session's move in your holdings">
+    <div className="tdy-strip-main">
       {read.chip ? <span className="tdy-pill">{read.chip}</span> : null}
-      <p className="tdy-band-line">{loading ? "Reading your holdings…" : read.headline}</p>
+      <span className="tdy-strip-label">{loading || !holdings.length ? "Reading your holdings…" : label ? `Last session (${label})` : "Last session"}</span>
       <Link href="/macro" className="tdy-band-link">Full market story →</Link>
     </div>
-    <div className="tdy-band-counts">
-      {counts.map((c) => <span key={c.text} className={`tdy-count tone-${c.tone}`}>{c.text}</span>)}
-      {pattern ? <Criteria criteria={pattern.criteria}><span className="tdy-count tone-tested">Tested pattern: {pattern.title.replace(/:.*$/, "")}</span></Criteria> : null}
-    </div>
+    {holdings.length ? <div className="tdy-chips">
+      {day?.spy != null ? <span className="tdy-chip tdy-chip-spy"><b>S&amp;P</b><span className={day.spy < 0 ? "down" : "up"}>{signed(day.spy, 1)}</span></span> : null}
+      {holdings.map((h) => <Link key={h.ticker} href={`/company/${h.ticker}`} className={`tdy-chip${movers.has(h.ticker) ? " unusual" : ""}`}
+        title={movers.has(h.ticker) ? `${h.ticker}: an unusual move for this stock (see the feed)` : h.name ?? h.ticker}>
+        <b>{core.has(h.ticker) ? "★ " : ""}{h.ticker}</b>
+        {h.day?.stock != null ? <span className={h.day.stock < 0 ? "down" : "up"}>{signed(h.day.stock, 1)}</span> : <span className="tdy-chip-none">—</span>}
+      </Link>)}
+    </div> : null}
   </section>;
 }
 
-// ---- 2. Exceptions only -----------------------------------------------------------------------------------------
-
-function Move({ label, stock, spy }: { label: string; stock: number | null; spy: number | null }) {
-  if (stock == null) return null;
-  return <span className="tdy-move"><small>{label}</small><b className={stock < 0 ? "down" : "up"}>{signed(stock)}</b>{spy != null ? <small>S&amp;P {signed(spy)}</small> : null}</span>;
+// ---- 2. Since your last look ----------------------------------------------------------------------------------------
+function Headline({ item }: { item: FeedItem }) {
+  const t = item.ticker;
+  const at = t ? item.headline.search(new RegExp(`\\b${t.replace(/[.^=-]/g, "\\$&")}\\b`)) : -1;
+  if (!t || at < 0) return <>{item.headline}</>;
+  return <>{item.headline.slice(0, at)}<Link href={`/company/${t}`} className="tdy-tk">{t}</Link>{item.headline.slice(at + t.length)}</>;
 }
 
-function FocusCard({ item, core, lead }: { item: FocusItem; core: boolean; lead: boolean }) {
-  const h = item.holding;
-  const meta = AGREEMENT_LABEL[h.agreement ?? ""] ?? AGREEMENT_LABEL.UNCLEAR;
-  const c = h.compare;
-  return <article className={`tdy-focus glow-card tone-${meta.tone}${lead ? " lead" : ""}`}>
-    <header>
-      <Link href={`/company/${h.ticker}`} className="tdy-focus-title"><b>{h.ticker}</b>{core ? <i title="Core holding">★</i> : null}<span>{h.name}</span></Link>
-      {item.earningsIn != null && item.reasons.includes("earnings") ? <span className="tdy-chip-earn">Earnings {item.earningsIn === 0 ? "today" : `in ${item.earningsIn}d`}</span> : null}
-    </header>
-    <h3 className={lead ? "display-h tdy-focus-head" : "display-h2 tdy-focus-head"}>{factHeadline(h.short?.business, h.priceChange3m)}</h3>
-    <div className="tdy-focus-tags">
-      <span className={`tdy-agree is-${meta.tone}`}>{meta.label}</span>
-      {item.reasons.includes("changed") ? <span className="tdy-agree">Reading changed</span> : null}
-      {h.strain ? <span className="tdy-agree is-strain" title={`${h.strain.label}: ${h.strain.reading.toLowerCase()} (${signed(h.strain.change)} vs sales ${signed(h.strain.sales)})`}>{h.strain.label} &gt; sales</span> : null}
+function FeedRow({ item }: { item: FeedItem }) {
+  const ai = item.ai;
+  const rule = KIND_RULES[item.kind as keyof typeof KIND_RULES];
+  const aiRule = ai ? `Checked AI filing review${ai.model ? ` (${ai.model})` : ""}: the quote is matched word for word against the company's ${ai.form ?? "filing"}. Not counted in any reading.` : null;
+  return <li className={`tdy-feed-item kind-${item.kind}${item.isNew ? " is-new" : ""}`}>
+    <span className="tdy-feed-date">{shortDay(item.date)}{item.isNew ? <em className="tdy-new">New</em> : null}</span>
+    <div className="tdy-feed-body">
+      <p className="tdy-feed-head"><small>{KIND_LABEL[item.kind as keyof typeof KIND_LABEL]}</small>{ai ? <em className="tdy-ai-tag">AI note</em> : null} <b><Headline item={item} /></b></p>
+      <p className="tdy-feed-why">{item.why} <Criteria criteria={ai ? { rule: aiRule!, now: ai.quote ? `“${ai.quote.slice(0, 320)}${ai.quote.length > 320 ? "…" : ""}”` : null } : { rule }}><small className="tdy-rule">Why this line?</small></Criteria></p>
+      {item.detail ? <details className="tdy-more-detail"><summary>{item.kind === "market-flips" ? "Which holdings" : "What would change the reading"}</summary><p className="tdy-feed-detail">{item.detail}</p></details> : null}
     </div>
-    <div className="tdy-focus-body">
-      <div className="tdy-focus-moves">
-        <Move label="3 months" stock={h.priceChange3m} spy={null} />
-        {h.since ? <Move label={`Since ${shortDay(h.since.from)}`} stock={h.since.stock} spy={h.since.spy} /> : null}
-        {h.last5d ? <Move label="Last 5 days" stock={h.last5d.stock} spy={h.last5d.spy} /> : null}
-      </div>
-      {c ? <GapBar gap={{ ...c, valuationState: c.states.valuation }} compact={!lead} /> : null}
-    </div>
-    {h.aiNote || (item.reasons.includes("earnings") && h.watch.length) || item.changes.length ? <details className="tdy-more-detail"><summary>More</summary>
-    {item.changes.map((ch) => <p key={ch.axis} className="tdy-focus-change">{ch.axis}: {ch.from} → <b>{ch.to}</b> ({shortDay(ch.on)})</p>)}
-    {h.aiNote ? <Criteria block criteria={{ rule: `Checked AI filing review${h.aiNote.model ? ` (${h.aiNote.model})` : ""}: the quote is matched word for word against the company's ${h.aiNote.form ?? "filing"}. Not counted in any reading.`, now: h.aiNote.quote ? `“${h.aiNote.quote.slice(0, 320)}${h.aiNote.quote.length > 320 ? "…" : ""}”` : null }}>
-      <p className="tdy-ai" title={h.aiNote.note}><em>AI · from the filing</em> <span>{h.aiNote.note}</span></p>
-    </Criteria> : null}
-    {item.reasons.includes("earnings") && h.watch.length ? <div className="tdy-watchfor"><em>What would change the reading</em>{h.watch.map((w) => <p key={w}>{w}</p>)}</div> : null}
-    </details> : null}
-  </article>;
+  </li>;
 }
 
-function Focus({ data, changes, today, core }: { data: TodayPayload | null; changes: Record<string, Change[]> | null; today: string; core: Set<string> }) {
-  const result = useMemo(() => (data && changes ? focusItems(data.holdings, changes, today, core) : null), [data, changes, today, core]);
-  return <section className="tdy-focus-wrap" aria-label="What deserves a look today">
-    <header className="tdy-section-head"><h2>What deserves a look today</h2><Criteria align="right" criteria={{ rule: FOCUS_RULE }}><small className="tdy-rule">Why these?</small></Criteria></header>
-    {!result ? <p className="tdy-empty">Reading your holdings…</p> : !result.items.length
-      ? <p className="tdy-calm">No change that needs you today. No reading changed, no holding&apos;s price and business disagree, and no earnings in the next two weeks.</p>
-      : <>
-        <div className="tdy-focus-grid">{result.items.map((item, i) => <FocusCard key={item.holding.ticker} item={item} core={core.has(item.holding.ticker)} lead={i === 0} />)}</div>
-        {result.overflow.length ? <p className="tdy-muted">Also qualifying: {result.overflow.map((t, i) => <span key={t}>{i ? ", " : ""}<Link href={`/company/${t}`}>{t}</Link></span>)}.</p> : null}
-      </>}
+function Feed({ items, quietLine }: { items: FeedItem[]; quietLine: string | null }) {
+  return <section className="tdy-feed-wrap" aria-label="Since your last look">
+    <header className="tdy-section-head"><h2>Since your last look</h2><small className="tdy-faint">Dated facts from the stored cards, last 7 days</small></header>
+    {quietLine ? <p className="tdy-calm">{quietLine}</p> : null}
+    {!items.length ? (quietLine ? null : <p className="tdy-empty">Nothing in the last 7 days.</p>)
+      : quietLine
+        ? <details className="tdy-earlier"><summary>Earlier this week ({items.length})</summary><ol className="tdy-feed">{items.map((i) => <FeedRow key={i.id} item={i} />)}</ol></details>
+        : <ol className="tdy-feed">{items.map((i) => <FeedRow key={i.id} item={i} />)}</ol>}
+  </section>;
+}
+
+// ---- 3. What the filings say ------------------------------------------------------------------------------------------
+function Filings({ holdings, core }: { holdings: TodayHolding[]; core: Set<string> }) {
+  const rows = holdings.filter((h) => h.aiNotes?.notes.length)
+    .sort((a, b) => Number(core.has(b.ticker)) - Number(core.has(a.ticker)) || a.ticker.localeCompare(b.ticker));
+  if (!rows.length) return null;
+  return <section className="tdy-filings" aria-label="What the filings say">
+    <header className="tdy-section-head"><h2>What the filings say</h2><small className="tdy-faint">AI notes, checked against each filing; not counted in any reading</small></header>
+    <ul>{rows.map((h) => {
+      const ai = h.aiNotes!, n = ai.notes[0];
+      return <li key={h.ticker}>
+        <div className="tdy-filing-meta"><Link href={`/company/${h.ticker}`}><b>{core.has(h.ticker) ? "★ " : ""}{h.ticker}</b></Link><small>{ai.form ?? "Filing"}{ai.filingDate ? ` · ${shortDay(ai.filingDate)}` : ""}</small></div>
+        <Criteria block criteria={{ rule: `Checked AI filing review${ai.model ? ` (${ai.model})` : ""}: the quote is matched word for word against the company's ${ai.form ?? "filing"}. Not counted in any reading.`, now: n.quote ? `“${n.quote.slice(0, 320)}${n.quote.length > 320 ? "…" : ""}”` : null, asOf: ai.reviewDate }}>
+          <p className="tdy-ai"><em>AI · from the filing</em> <span>{n.note}</span></p>
+        </Criteria>
+      </li>;
+    })}</ul>
   </section>;
 }
 
@@ -174,12 +184,28 @@ function SharedExposure({ alerts, holdings, loading }: { alerts: Alert[]; holdin
   </Card>;
 }
 
+// "Since your last look": the market date seen on the previous visit. Storage may be blocked; fall back to 7 days.
+const SEEN_KEY = "chainstox.today.seen";
+function readLastSeen(asOf: string, todayIso: string): string {
+  const week = new Date(`${todayIso}T12:00:00Z`);
+  week.setUTCDate(week.getUTCDate() - 7);
+  const fallback = week.toISOString().slice(0, 10);
+  try {
+    const raw = window.localStorage.getItem(SEEN_KEY);
+    const stored = raw ? (JSON.parse(raw) as { seen?: string | null; prev?: string | null }) : {};
+    let { seen = null, prev = null } = stored;
+    if (seen !== asOf) { prev = seen ?? prev; seen = asOf; window.localStorage.setItem(SEEN_KEY, JSON.stringify({ seen, prev })); }
+    return prev ?? fallback;
+  } catch { return fallback; }
+}
+
 export function TodayView({ system, status }: { system: ResearchSystem; status?: ReactNode }) {
   const [drivers, setDrivers] = useState<DriverRow[] | null>(null);
   const [summary, setSummary] = useState<SummaryRow[] | null>(null);
   const [events, setEvents] = useState<WatchlistEvents | null>(null);
   const [today, setToday] = useState<TodayPayload | null>(null);
   const [core, setCore] = useState<Set<string>>(new Set());
+  const [lastSeen, setLastSeen] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   // P20 item 6: when today's background refresh finishes, read its precomputed results again.
   const router = useRouter();
@@ -187,37 +213,28 @@ export function TodayView({ system, status }: { system: ResearchSystem; status?:
   const refresh = useDailyRefresh(useCallback(() => { resetWatchlistLoaders(); resetTodayHoldings(); setReloadKey((key) => key + 1); router.refresh(); }, [router]));
   const refreshNote = refreshLine(refresh);
 
+  const environment = system.environment;
+  const now = useMemo(() => new Date(), []);
+  const todayIso = now.toLocaleDateString("en-CA");
+  const asOf = environment?.as_of ?? todayIso;
+
   useEffect(() => {
     let active = true;
     loadWatchlistEvents().then((value) => { if (active) setEvents(value); });
     loadWatchlistDrivers().then((rows) => { if (active) setDrivers(rows); });
     loadWatchlistSummary().then((rows) => { if (active) setSummary(rows); });
-    loadTodayHoldings().then((value) => { if (active) { setCore(coreHoldings()); setToday(value); } });
+    loadTodayHoldings().then((value) => { if (active) { setCore(coreHoldings()); setLastSeen(readLastSeen(asOf, todayIso)); setToday(value); } });
     return () => { active = false; };
-  }, [reloadKey]);
+  }, [reloadKey, asOf, todayIso]);
 
-  const environment = system.environment;
-  const now = useMemo(() => new Date(), []);
-  const todayIso = now.toLocaleDateString("en-CA");
   const age = dataAge(environment?.as_of, todayIso);
   const alerts = useMemo(() => buildAlerts({ environment, drivers: drivers ?? [], summary: summary ?? [] }), [environment, drivers, summary]);
   const read = marketRead(alerts, environment);
-  const pattern = useMemo(() => attentionItems({ events: events ?? undefined, summary: summary ?? [], environment, today: todayIso }).find((a) => a.kind === "pattern") ?? null, [events, summary, environment, todayIso]);
-  const changes = useMemo(() => (summary ? Object.fromEntries(summary.map((row) => [row.ticker, row.changed as Change[]])) : null), [summary]);
   const holdings = useMemo(() => today?.holdings ?? [], [today]);
-  const counts = useMemo(() => {
-    const out: Array<{ text: string; tone: string }> = [];
-    if (!today) return out;
-    const disagree = holdings.filter((h) => h.agreement === "OPPOSED").length;
-    const leans = holdings.filter((h) => h.agreement === "LEANS_OPPOSED").length;
-    out.push({ text: disagree || leans ? `${disagree} disagree${leans ? ` · ${leans} lean against` : ""}` : "No price-vs-business disagreement", tone: disagree ? "opposed" : "calm" });
-    const soon = (events?.earnings ?? []).filter((e) => { const n = daysBetween(todayIso, e.date); return n != null && n >= 0 && n <= 14; }).length;
-    out.push({ text: soon ? `${soon} earnings in 14 days` : "No earnings in 14 days", tone: soon ? "info" : "calm" });
-    const fed = events?.fomc?.date, nf = daysBetween(todayIso, fed);
-    if (fed && nf != null && nf >= 0 && nf <= 21) out.push({ text: `Fed ${shortDay(fed)}`, tone: "info" });
-    return out;
-  }, [today, holdings, events, todayIso]);
+  const feed = useMemo(() => (today && lastSeen ? (buildFeed(holdings, { today: todayIso, lastSeen }) as { items: FeedItem[]; quietLine: string | null }) : null), [today, holdings, todayIso, lastSeen]);
+  const movers = useMemo(() => new Set((feed?.items ?? []).filter((i) => i.kind === "move" && i.ticker).map((i) => i.ticker as string)), [feed]);
   const loading = drivers == null || summary == null;
+  const disagree = useMemo(() => holdings.filter((h) => h.agreement === "OPPOSED" || h.agreement === "LEANS_OPPOSED"), [holdings]);
 
   return <div className="tdy">
     <header className="tdy-top">
@@ -233,13 +250,19 @@ export function TodayView({ system, status }: { system: ResearchSystem; status?:
       <i aria-hidden="true" />Market data is from {environment?.as_of ?? "an unknown date"}{age.days != null ? `, ${age.days} business days ago` : ""}{holdings[0]?.last5d?.to ? `; company price moves run to ${shortDay(holdings[0].last5d.to)}` : ""}.
     </div> : null}
 
-    <StatusBand read={read} counts={counts} pattern={pattern} loading={loading} />
-    <Focus data={today} changes={changes} today={todayIso} core={core} />
+    <HoldingsStrip holdings={holdings} movers={movers} core={core} read={read} loading={loading || !today} />
+    {feed ? <Feed items={feed.items} quietLine={feed.quietLine} /> : <section className="tdy-feed-wrap"><header className="tdy-section-head"><h2>Since your last look</h2></header><p className="tdy-empty">Reading your holdings…</p></section>}
+    <Filings holdings={holdings} core={core} />
     <Timeline events={events} holdings={holdings} trackCheck={today?.trackCheck ?? null} today={todayIso} />
-    <div className="tdy-grid tdy-grid-glance">
-      <HoldingsGrid holdings={holdings} core={core} />
-      <SharedExposure alerts={alerts} holdings={holdings} loading={loading || !today} />
-    </div>
+    <details className="tdy-three-month">
+      <summary>Three-month view <small>Where your holdings stand over the past 3 months; it barely changes day to day</small></summary>
+      <p className="tdy-band-line">{loading ? "Reading your holdings…" : read.headline}</p>
+      <p className="tdy-muted">{disagree.length ? "Price and business disagree, or lean that way, for: " : "No holding where price and business disagree."}{disagree.map((h, i) => <span key={h.ticker}>{i ? ", " : ""}<Link href={`/company/${h.ticker}`}>{h.ticker}</Link> ({(AGREEMENT_LABEL[h.agreement ?? ""] ?? AGREEMENT_LABEL.UNCLEAR).label.toLowerCase()})</span>)}{disagree.length ? "." : ""}</p>
+      <div className="tdy-grid tdy-grid-glance">
+        <HoldingsGrid holdings={holdings} core={core} />
+        <SharedExposure alerts={alerts} holdings={holdings} loading={loading || !today} />
+      </div>
+    </details>
     <p className="tdy-muted tdy-foot">Readings come from fixed, versioned rules on filings, analysts&apos; estimates and prices; AI notes are checked against the filing and not counted. A description of the data, not a forecast or a recommendation.</p>
   </div>;
 }

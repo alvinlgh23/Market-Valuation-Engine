@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import type { CompareNumbers, TodayHolding, TodayPayload } from "./today-model";
+import type { CompareNumbers, Flip, TodayHolding, TodayPayload } from "./today-model";
 import { watchlistFile } from "./stored";
 
 // Today's per-holding read: only the stored judgment cards (.cache/verdicts) and the track record. No network, no
@@ -44,8 +44,50 @@ function holding(ticker: string, card: Json): TodayHolding {
     strain: str(constraint.label) ? { label: String(constraint.label), reading: str(constraint.reading) ?? "", change: num(constraint.change), sales: num(constraint.sales_change) } : null,
     compare: compareNumbers(card),
     sectorEtf: str(card.sector_etf),
+    day: num(since.stock_change) != null ? { from: str(since.from), to: str(since.to), tradingDays: num(since.trading_days), stock: num(since.stock_change), spy: num(since.spy_change), normal: dailyRange(card) } : null,
+    z5d: num(last5.z_5d),
+    flips: flips(card),
+    estimates: estimates(card),
+    aiNotes: aiNotes(review),
     aiNote: str(note.note) ? { note: String(note.note), quote: str(note.quote), model: str(review.model), form: str(pick(review, "source", "form")) } : null,
   };
+}
+
+// Normal daily range: the weekly residual spread of the card's fit, scaled to one day.
+function dailyRange(card: Json): number | null {
+  const sd = num(pick(card, "attribution", "fit", "residual_weekly_sd"));
+  return sd != null && sd > 0 ? sd / Math.sqrt(5) : null;
+}
+
+// One entry per axis the card has changed: the current state, the one before, and the day it changed.
+function flips(card: Json): Flip[] {
+  const axes = obj(card.axes);
+  const out: Flip[] = [];
+  for (const [axis, raw] of Object.entries(obj(card.history))) {
+    const entry = obj(raw), previous = obj(entry.previous);
+    const from = str(previous.state), on = str(entry.since);
+    const to = axis === "price_reading" ? str(pick(card, "price_reading", "label")) : str(obj(axes[axis]).state);
+    if (!entry.previous || !from || !to || !on) continue;
+    out.push({ axis, from, to, on, origin: str(previous.origin) });
+  }
+  return out;
+}
+
+function estimates(card: Json): TodayHolding["estimates"] {
+  const detail = obj(pick(card, "axes", "expectations", "detail"));
+  const trend = obj(detail.eps_trend_next_year);
+  const now = num(trend.current), week = num(trend["7daysAgo"]), month = num(trend["30daysAgo"]);
+  const up30 = num(detail.revisions_up_30d), down30 = num(detail.revisions_down_30d);
+  const change7d = now != null && week ? now / week - 1 : null, change30d = now != null && month ? now / month - 1 : null;
+  return change7d == null && change30d == null && up30 == null && down30 == null ? null : { change7d, change30d, up30, down30 };
+}
+
+function aiNotes(review: Json): TodayHolding["aiNotes"] {
+  if (review.status !== "OK") return null;
+  const notes = arr(review.notes).map(obj).filter((n) => str(n.note)).map((n) => ({ axis: str(n.axis), note: String(n.note), quote: str(n.quote) }));
+  if (!notes.length) return null;
+  const source = obj(review.source);
+  return { notes, filingDate: str(source.filing_date), form: str(source.form), url: str(source.url), reviewDate: str(review.date), model: str(review.model) };
 }
 
 function compareNumbers(card: Json): CompareNumbers {
