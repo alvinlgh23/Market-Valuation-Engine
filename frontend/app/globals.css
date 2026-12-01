@@ -3968,6 +3968,8 @@ html, body, .rail-shell, .rail-shell .research-app-main, .app-rail, .rail-shell 
   .snapshot-question > *, .snapshot-block, .snapshot-research-grid > * { min-width: 0; overflow-wrap: anywhere; }
   .economics-dcf-bridge > header, .economics-dcf-bridge > button { grid-template-columns: minmax(0, 1fr) 15px minmax(0, 1fr); }
   .economics-dcf-bridge > button > * { min-width: 0; }
+}
+
 /* Today as a feed of changes (2026-12-01): holdings strip, feed, filings, closed three-month view */
 .tdy-strip { display: grid; gap: 12px; padding: 18px 0 4px; border-top: 1px solid var(--research-line); }
 .tdy-strip-main { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
