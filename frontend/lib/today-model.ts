@@ -20,6 +20,14 @@ export type TodayHolding = {
   watch: string[];
   strain: { label: string; reading: string; change: number | null; sales: number | null } | null;
   aiNote: { note: string; quote: string | null; model: string | null; form: string | null } | null;
+  /** Last session's move: from the stored card, window end to latest close. `normal` is the usual daily range. */
+  day?: { from: string | null; to: string | null; tradingDays: number | null; stock: number | null; spy: number | null; normal: number | null } | null;
+  z5d?: number | null;
+  /** Reading changes the card has recorded: one per axis whose `previous` is set. */
+  flips?: Flip[];
+  estimates?: { change7d: number | null; change30d: number | null; up30: number | null; down30: number | null } | null;
+  /** Every note of a checked AI filing review (status OK), with the filing's own details. */
+  aiNotes?: { notes: Array<{ axis: string | null; note: string; quote: string | null }>; filingDate: string | null; form: string | null; url: string | null; reviewDate: string | null; model: string | null } | null;
   compare?: CompareNumbers;
   sectorEtf?: string | null;
 };
@@ -34,6 +42,7 @@ export type CompareNumbers = {
   states: Record<string, string | null>;
 };
 export type TodayPayload = { holdings: TodayHolding[]; missing: string[]; trackCheck: string | null };
+export type Flip = { axis: string; from: string; to: string; on: string; origin: string | null };
 export type Change = { axis: string; from: string; to: string; on: string; origin?: string };
 
 export const FOCUS_LIMIT = 4;

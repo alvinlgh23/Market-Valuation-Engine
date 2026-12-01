@@ -35,3 +35,11 @@ declare module "*alerts.mjs" {
   export function attentionItems(input: { events?: unknown; summary?: unknown[]; environment?: unknown; today: string }): Alert[];
   export function dataAge(asOf: string | null | undefined, today: string | null | undefined): { days: number | null; stale: boolean };
 }
+
+declare module "*today-feed.mjs" {
+  export const FEED_DAYS: number;
+  export const KIND_ORDER: string[];
+  export const KIND_RULES: Record<string, string>;
+  export const KIND_LABEL: Record<string, string>;
+  export function buildFeed(holdings: unknown[], when: { today: string; lastSeen: string }): { items: unknown[]; quietLine: string | null };
+}
