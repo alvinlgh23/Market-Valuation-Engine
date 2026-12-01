@@ -3950,6 +3950,26 @@ html, body, .rail-shell, .rail-shell .research-app-main, .app-rail, .rail-shell 
   .valuation-triad-table article > .valuation-badge { justify-self: start; }
 }
 
+/* PWA safe areas (viewport-fit=cover + black-translucent status bar): keep the top bar clear of the notch and
+   scrolling content clear of the home indicator. env() is 0 in a normal browser tab, so nothing changes there. */
+.rail-shell .research-app-main { padding-bottom: env(safe-area-inset-bottom, 0px); }
+.command-surface-backdrop { padding-top: calc(12vh + env(safe-area-inset-top, 0px)); }
+@media (max-width: 760px) {
+  .rail-shell { grid-template-rows: calc(56px + env(safe-area-inset-top, 0px)) minmax(0, 1fr); }
+  .app-rail { padding-top: env(safe-area-inset-top, 0px); padding-left: calc(10px + env(safe-area-inset-left, 0px)); padding-right: calc(10px + env(safe-area-inset-right, 0px)); box-sizing: border-box; }
+  .rail-shell .research-app-body { height: calc(100dvh - 56px - env(safe-area-inset-top, 0px)); }
+  .rail-shell .research-app-main { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+}
+
+/* 375px fixes (found by reading the code; /company needs live data): a later rule re-set .snapshot-question to
+   "190px 1fr" after the 900px media query had collapsed it, and 1fr tracks hold their content's min-width. */
+@media (max-width: 760px) {
+  .snapshot-question { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .snapshot-question > *, .snapshot-block, .snapshot-research-grid > * { min-width: 0; overflow-wrap: anywhere; }
+  .economics-dcf-bridge > header, .economics-dcf-bridge > button { grid-template-columns: minmax(0, 1fr) 15px minmax(0, 1fr); }
+  .economics-dcf-bridge > button > * { min-width: 0; }
+}
+
 /* Today as a feed of changes (2026-12-01): holdings strip, feed, filings, closed three-month view */
 .tdy-strip { display: grid; gap: 12px; padding: 18px 0 4px; border-top: 1px solid var(--research-line); }
 .tdy-strip-main { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
