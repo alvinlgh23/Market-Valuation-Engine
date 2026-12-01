@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Suspense } from "react";
 import "./globals.css";
@@ -9,7 +9,16 @@ const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono", dis
 
 export const metadata: Metadata = {
   title: "CHAINSTOX — Market Intelligence System",
-  description: "Research terminal and explorable company economics reports"
+  description: "Research terminal and explorable company economics reports",
+  appleWebApp: { capable: true, title: "CHAINSTOX", statusBarStyle: "black-translucent" }
+};
+
+// viewport-fit=cover lets the page run under the notch; globals.css pads the shell with env(safe-area-inset-*).
+export const viewport: Viewport = {
+  themeColor: "#090b0b",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover"
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
