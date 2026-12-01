@@ -319,6 +319,36 @@ def test_sp500_members_map_by_gics_before_yahoo(tmp_path, monkeypatch):
     assert cv.sector_etf_for("TSM", "Technology")[0] == "SMH"   # the sector engine's own list still comes first
 
 
+def test_software_reads_against_igv_and_the_narrowest_list_wins(tmp_path, monkeypatch):
+    """Owner-approved 2026-12-01: XLK is mostly chips and mega caps, so software names read against IGV."""
+    cache = tmp_path / ".cache" / "market_earnings"
+    cache.mkdir(parents=True)
+    (cache / "members.json").write_text('[{"symbol": "PLTR", "sector": "Information Technology"}, {"symbol": "AAPL", "sector": "Information Technology"}]')
+    monkeypatch.setattr(cv, "ROOT", tmp_path)
+    assert cv.sector_etf_for("MSFT", "Technology")[0] == "IGV"     # on both the XLK and IGV lists: the narrower one
+    assert cv.sector_etf_for("CRM", "Technology")[0] == "IGV"
+    assert cv.sector_etf_for("PANW", "Technology")[0] == "CIBR"
+    assert cv.sector_etf_for("NET", "Technology", "Software - Infrastructure")[0] == "CIBR"   # its list beats the industry
+    assert cv.sector_etf_for("NVDA", "Technology")[0] == "SMH"
+    assert cv.sector_etf_for("AAPL", "Technology")[0] == "XLK"     # only on a broad list
+    assert cv.sector_etf_for("PLTR", "Technology", "Software - Infrastructure")[0] == "IGV"   # industry before GICS
+    assert cv.sector_etf_for("PLTR", "Technology")[0] == "XLK"     # no industry known: GICS as before
+    assert cv.sector_etf_for("ZZZZ", "Technology", "Software - Application") == ("IGV", "Yahoo industry 'Software - Application' (software reads against the software ETF)")
+    assert cv.VERDICT_RULES_VERSION >= "2026-12-01"
+
+
+def test_flow_evidence_says_when_breadth_is_older_than_prices(tmp_path):
+    store = SignalStore(tmp_path)
+    start = dt.date(2026, 6, 1)
+    store.append([observation("sector.IGV.rel_1m", (start + dt.timedelta(days=i)).isoformat(), -0.05 + i * 0.0001, source="t", source_state="LIVE") for i in range(80)])
+    last = (start + dt.timedelta(days=79)).isoformat()
+    axis = cv.flow_axis("MSFT", "IGV", "test", store, None, {"as_of": "2026-08-01", "breadth_50": 0.2}, set())
+    assert axis["detail"]["relative_strength_as_of"] == last
+    assert "IGV (measured to 2026-08-01)" in axis["evidence"][1]
+    same = cv.flow_axis("MSFT", "IGV", "test", store, None, {"as_of": last, "breadth_50": 0.2}, set())
+    assert same["evidence"][1].startswith("IGV: ")
+
+
 def test_fast_growth_references_fade_over_five_years():
     """20.3: a reference fades in a straight line to 2.5% by year five."""
     assert abs(cv.faded_five_year(0.834) - 0.4002) < 1e-3

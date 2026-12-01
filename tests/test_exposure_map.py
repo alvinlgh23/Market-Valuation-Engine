@@ -72,3 +72,11 @@ def test_generic_company_gets_its_sectors_default_exposures():
     bank = exposures_for("BANK", validation={}, sector_etf="XLU")
     assert {item["factor"] for item in bank} == {"long_rates", "credit", "volatility"}
     assert all(item["claim_type"] == "STRUCTURAL_HYPOTHESIS" for item in bank)
+
+
+def test_software_and_cyber_benchmarks_keep_the_tech_defaults():
+    """2026-12-01: a generic software name now reads flow against IGV but keeps the technology exposures."""
+    from exposure_map import exposures_for
+    tech = exposures_for("GENERIC_OPERATING_COMPANY", validation={}, sector_etf="XLK")
+    assert tech and exposures_for("GENERIC_OPERATING_COMPANY", validation={}, sector_etf="IGV") == tech
+    assert exposures_for("GENERIC_OPERATING_COMPANY", validation={}, sector_etf="CIBR") == tech

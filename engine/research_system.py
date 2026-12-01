@@ -92,7 +92,8 @@ def isolated(name: str, loader: Callable[[], Any], refresh: bool) -> dict[str, A
 
 def refresh_market(today: date | None = None, backup_dir: Path | None = None) -> dict[str, Any]:
     """Daily market prices only (owner-approved 2026-11-27): re-download the core-market module - sector and theme
-    ETFs, Treasury yields, the dollar, VIX and credit spreads - and nothing else (inflation, KOSPI and the macro
+    ETFs, Treasury yields, the dollar, VIX and credit spreads, plus (2026-12-01) the sector breadth and trading-value
+    measures - and nothing else (inflation, KOSPI and the macro
     series stay cache-first). The day's first refresh keeps a copy of the previous snapshot; a refresh that returns
     no sector rows, or fails, keeps the last valid snapshot (see `isolated`)."""
     today = today or date.today()
@@ -112,8 +113,29 @@ def refresh_market(today: date | None = None, backup_dir: Path | None = None) ->
         korea_rate = refresh_korea_call_rate()
     except Exception as exc:  # noqa: BLE001 - never blocks the market refresh
         korea_rate = {"state": "FAILED", "error": f"{type(exc).__name__}: {exc}"}
+    try:
+        flow = refresh_sector_flow()
+        flow = {key: flow.get(key) for key in ("state", "written", "last", "error") if key in flow}
+    except Exception as exc:  # noqa: BLE001 - never blocks the market refresh
+        flow = {"state": "FAILED", "error": f"{type(exc).__name__}: {exc}"}
     return {"state": result["state"], "error": result["error"], "sector_rows": len(payload.get("sectors") or []),
-            "as_of": dates[-1] if dates else None, "korea_call_rate": korea_rate}
+            "as_of": dates[-1] if dates else None, "korea_call_rate": korea_rate, "sector_flow": flow}
+
+
+def isolated_rotation() -> dict[str, Any] | None:
+    """Where the money went (owner-approved 2026-12-01); a failure leaves the Markets page without it."""
+    try:
+        import rotation
+        return rotation.build()
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def refresh_sector_flow() -> dict[str, Any]:
+    """Owner-approved 2026-12-01: the breadth and trading-value measures follow the daily prices. One year of prices
+    covers the 200-day average; only the last few weeks are written and stored dates are never rewritten."""
+    import sector_flow
+    return sector_flow.backfill(years=0.08, period="1y")
 
 
 def build_inflation() -> dict[str, Any]:
@@ -701,6 +723,7 @@ def build_research_system(refresh: bool = False) -> dict[str, Any]:
         "market_transmission": market_transmission,
         "environment": environment,
         "sector_flow": all_sector_flow(),
+        "rotation": isolated_rotation(),
         "modules": {
             "inflation": inflation_result,
             "core_market": core_result,

@@ -222,6 +222,7 @@ def exposures_for(archetype: str | Archetype, validation: dict[str, Any] | None 
     output = []
     entries = EXPOSURES.get(key, ())
     claim = "STRUCTURAL_HYPOTHESIS"
+    sector_etf = DEFAULTS_FROM.get(sector_etf or "", sector_etf)
     if not entries and sector_etf in SECTOR_DEFAULTS:
         entries, claim = SECTOR_DEFAULTS[sector_etf], "SECTOR_DEFAULT_HYPOTHESIS"
     result_key = sector_key(sector_etf) if claim == "SECTOR_DEFAULT_HYPOTHESIS" else key.value
@@ -294,6 +295,11 @@ def classify(direction: int, beta: float | None, t_stat: float | None, agreement
 EQUAL_WEIGHT_PROXY = {"XLK": "RSPT", "XLC": "RSPC", "XLY": "RSPD", "XLP": "RSPS", "XLV": "RSPH", "XLF": "RSPF", "XLE": "RSPG",
                       "XLI": "RSPN", "XLB": "RSPM", "XLU": "RSPU", "XLRE": "RSPR", "SMH": "XSD", "IGV": "XSW"}
 BENCHMARK = "RSP"
+
+
+# 2026-12-01: software and cybersecurity names now read flow against IGV / CIBR instead of XLK; with no type of
+# their own they keep the technology sector's usual exposures.
+DEFAULTS_FROM = {"IGV": "XLK", "CIBR": "XLK"}
 
 
 def sector_key(etf: str) -> str:
