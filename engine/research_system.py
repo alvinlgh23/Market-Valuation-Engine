@@ -93,7 +93,7 @@ def isolated(name: str, loader: Callable[[], Any], refresh: bool) -> dict[str, A
 def refresh_market(today: date | None = None, backup_dir: Path | None = None) -> dict[str, Any]:
     """Daily market prices only (owner-approved 2026-11-27): re-download the core-market module - sector and theme
     ETFs, Treasury yields, the dollar, VIX and credit spreads, plus (2026-12-01) the sector breadth and trading-value
-    measures - and nothing else (inflation, KOSPI and the macro
+    measures and the business-group baskets - and nothing else (inflation, KOSPI and the macro
     series stay cache-first). The day's first refresh keeps a copy of the previous snapshot; a refresh that returns
     no sector rows, or fails, keeps the last valid snapshot (see `isolated`)."""
     today = today or date.today()
@@ -118,8 +118,14 @@ def refresh_market(today: date | None = None, backup_dir: Path | None = None) ->
         flow = {key: flow.get(key) for key in ("state", "written", "last", "error") if key in flow}
     except Exception as exc:  # noqa: BLE001 - never blocks the market refresh
         flow = {"state": "FAILED", "error": f"{type(exc).__name__}: {exc}"}
+    try:   # mock v2: equal-weight business-group baskets
+        import rotation
+        baskets = rotation.refresh_baskets()
+    except Exception as exc:  # noqa: BLE001 - never blocks the market refresh
+        baskets = {"state": "FAILED", "error": f"{type(exc).__name__}: {exc}"}
     return {"state": result["state"], "error": result["error"], "sector_rows": len(payload.get("sectors") or []),
-            "as_of": dates[-1] if dates else None, "korea_call_rate": korea_rate, "sector_flow": flow}
+            "as_of": dates[-1] if dates else None, "korea_call_rate": korea_rate, "sector_flow": flow,
+            "baskets": baskets}
 
 
 def isolated_rotation() -> dict[str, Any] | None:

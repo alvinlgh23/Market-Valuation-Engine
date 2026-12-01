@@ -85,11 +85,19 @@ def axis(state: str, *, direction: str | None = None, confidence: str = "LOW", e
 
 # ---- sector mapping ------------------------------------------------------------------------
 def sector_etf_for(ticker: str, yahoo_sector: str | None, yahoo_industry: str | None = None) -> tuple[str | None, str]:
-    """Owner-approved 2026-12-01 (rotation reading): the narrowest benchmark first. A name on an industry or theme
+    """Owner-approved 2026-12-01 (rotation reading): first the stored business group (business_groups.py); otherwise the
+    narrowest benchmark first. A name on an industry or theme
     list (SMH, IGV, CIBR ...) reads against that list before a broad sector ETF such as XLK; then Yahoo's software
     industries read against IGV; then the GICS sector; then Yahoo's sector."""
     import Valuation_model as vm
+    import business_groups
     symbol = ticker.upper()
+    # Mock v2 (owner-approved 2026-12-01): a company grouped by its business description reads against its group's ETF.
+    grouping = business_groups.group_for(symbol)
+    if grouping and grouping.get("state") in ("GROUPED", "OVERRIDE") and grouping.get("etf"):
+        how = (f"corrected by hand: {grouping.get('reason')}" if grouping["state"] == "OVERRIDE"
+               else f"similarity {grouping.get('similarity'):.3f}, {grouping.get('gap'):.3f} ahead of the next group")
+        return grouping["etf"], f"business group '{grouping.get('name')}' from its description ({how})"
     listed = [etf for etf, members in vm.SECTOR_CANDIDATES.items() if symbol in members and etf != symbol]
     if listed:
         narrow = [etf for etf in listed if vm.TIER_OF.get(etf) != "GICS_SECTOR"]
@@ -691,7 +699,9 @@ def falsification(economics: dict[str, Any] | None) -> list[str]:
 # Checklist 18.13: every recorded card carries the version of the rules that produced it. Raise this
 # whenever a card rule changes, so a reading that moved because the rules moved is not shown as news.
 VERDICT_RULES_VERSION = "2026-12-01"   # history: 24b GICS sectors (18.18); 24c exposures, growth rule (18.20-21); 26 faded references, steady readings (20.2-20.3) and the 25-26 Nov valuation-input changes; 27 lease-only debt counts as zero interest (PLTR); 12-01 narrowest sector benchmark first, software reads against IGV
-VERDICT_SOURCE = f"company_verdict@{VERDICT_RULES_VERSION}"
+# Mock v2: the business-group rules (model, revision, defining sentences, corrections) are part of the card's rules.
+import business_groups as _business_groups   # noqa: E402
+VERDICT_SOURCE = f"company_verdict@{VERDICT_RULES_VERSION}+groups:{_business_groups.stored_version()}"
 
 
 def change_origin(before_source: str | None, after_source: str | None) -> str:
@@ -976,8 +986,11 @@ def build_card(ticker: str, environment: dict[str, Any], core: dict[str, Any], s
     card["conclusion"] = company_conclusion(card)
     # Owner-approved 2026-12-01: where the money that left a group went, for this company's group (fixed rules, no score).
     try:
+        import business_groups
         import rotation
-        card["rotation"] = rotation.build(store, group=etf)
+        grouping = business_groups.group_for(ticker)
+        card["business_group"] = grouping
+        card["rotation"] = rotation.build(store, group=etf, business_group=(grouping or {}).get("group"))
     except Exception as exc:  # noqa: BLE001
         card["rotation"], errors["rotation"] = None, f"{type(exc).__name__}: {exc}"
     # AI model plan, phase B: inputs the what-if formula needs, so a model's scenario can be valued later without refetching.

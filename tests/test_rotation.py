@@ -43,3 +43,36 @@ def test_build_reads_the_stored_measurements(tmp_path):
     assert [(p["from"], p["to"]) for p in software["horizons"][0]["pairs"]] == [("SMH", "IGV")]
     health = rotation.build(store, group="XLV")
     assert health["horizons"][0]["pairs"] == [] and health["groups"][0]["etf"] == "XLV" and health["groups"][0]["rel_1m"] is None
+
+
+def test_basket_relative_is_equal_weight_against_the_index():
+    closes = {"A": [100, 110], "B": [100, 90], "C": [50, 60], "D": [10, 10]}
+    spy = [100, 105]
+    assert abs(rotation.basket_relative(closes, spy, 1) - ((0.10 - 0.10 + 0.20 + 0.0) / 4 - 0.05)) < 1e-12
+    assert rotation.basket_relative({"A": [1, 2]}, spy, 1) is None                       # fewer than four companies
+    assert rotation.basket_relative(closes, [100], 1) is None                             # not enough index history
+
+
+def test_size_note_only_when_etf_and_basket_differ():
+    note = rotation.size_note("APP_SOFTWARE", -0.034, -0.111, "3 months")
+    assert note == ("Over 3 months, IGV (weighted by size) trailed the S&P 500 by 3.4%; the equal-weight application layer basket "
+                    "trailed it by 11.1%: the largest companies held up better than the rest.")
+    assert rotation.size_note("APP_SOFTWARE", -0.023, -0.046, "1 month") is None          # within 3 points
+    assert rotation.size_note("AI_INFRA", 0.0, -0.2, "1 month") is None                   # no ETF of its own
+
+
+def test_basket_pairs_and_names(tmp_path):
+    store = SignalStore(tmp_path)
+    store.append([observation(f"basket.{group}.{metric}", "2026-11-30", value, source="t", source_state="LIVE")
+                  for group, pair in {"SEMIS": (-0.173, -0.208), "APP_SOFTWARE": (-0.046, -0.111), "CYBER": (0.086, 0.191)}.items()
+                  for metric, value in zip(("rel_1m", "rel_3m"), pair)])
+    whole = rotation.build(store)
+    month = whole["horizons"][0]
+    assert [row["group"] for row in whole["baskets"]] == ["SEMIS", "APP_SOFTWARE", "CYBER"]
+    assert month["basket_pairs"][0]["sentence"].startswith("Out of chip companies, not into application-layer companies.")
+    assert month["basket_pairs"][1]["state"] == "UNAVAILABLE"                             # no AI-infrastructure basket stored
+    assert month["basket_pairs"][2]["state"] == "INTO"
+    company = rotation.build(store, group="IGV", business_group="APP_SOFTWARE")
+    assert [p["to"] for p in company["horizons"][0]["basket_pairs"]] == ["APP_SOFTWARE"]
+    assert [row["group"] for row in company["baskets"]] == ["APP_SOFTWARE"]
+    assert rotation.build(store, group="XLV")["horizons"][0]["basket_pairs"] == []

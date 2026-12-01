@@ -67,6 +67,8 @@ def test_refresh_market_backs_up_once_a_day_and_keeps_the_last_valid_snapshot(tm
     rs.save_cache("core-market", {"sectors": [{"ticker": "XLK", "as_of": "2026-11-23"}]})
     monkeypatch.setattr(rs, "record_module", lambda *a, **k: None)
     monkeypatch.setattr(rs, "refresh_sector_flow", lambda: {"state": "COMPLETED", "written": 34, "last": "2026-11-26"})
+    import rotation
+    monkeypatch.setattr(rotation, "refresh_baskets", lambda: {"state": "COMPLETED", "written": 14, "last": "2026-11-26"})
     monkeypatch.setattr(rs, "build_core_market", lambda: {"sectors": []})        # provider returned no sector rows
     result = rs.refresh_market(TODAY, backup_dir=tmp_path / "backups")
     assert result["state"] == "STALE" and result["as_of"] == "2026-11-23"           # last valid snapshot kept

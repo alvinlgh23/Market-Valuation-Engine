@@ -2548,6 +2548,13 @@ html, body { background: var(--research-bg); font-family: var(--font-research); 
 .mv-rotation { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--research-line); }
 .mv-rotation > .mv-label { margin-bottom: 10px; }
 .mv-lag { color: var(--research-caution); }
+.rot-baskets { margin-top: 14px; }
+.rot-table th small { margin-left: 6px; color: var(--research-faint); font-size: 11px; }
+.mv-group { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--research-line); }
+.mv-group .mv-small { margin: 4px 0 0; }
+.mv-anchors { margin-top: 6px; color: var(--research-muted); font-size: 12.5px; }
+.mv-anchors summary { cursor: pointer; color: var(--research-faint); }
+.mv-anchors ul { margin: 6px 0 0; padding-left: 18px; }
 @media (max-width: 760px) { .rot-horizons { grid-template-columns: minmax(0, 1fr); } }
 
 /* Owner-approved 2026-12-01: two holdings side by side on Watchlist Compare */
