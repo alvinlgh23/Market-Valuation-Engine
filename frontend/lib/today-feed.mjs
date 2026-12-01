@@ -78,8 +78,8 @@ function flipHeadline(ticker, flip) {
     const to = VALUATION_WORDS[flip.to], from = VALUATION_WORDS[flip.from];
     return `${ticker} valuation: ${to?.now ?? `now ${lower(flip.to)}`} (was: ${from?.was ?? lower(flip.from)}).`;
   }
-  const name = flip.axis === "fundamentals" ? "filings reading" : "analyst estimates";
-  return `${ticker} ${name}: now ${lower(flip.to)} (was: ${lower(flip.from)}).`;
+  if (flip.axis === "expectations") return `${ticker} analyst estimates: ${lower(flip.to.replace(/^Estimates /, ""))} (was: ${lower(flip.from.replace(/^Estimates /, ""))}).`;
+  return `${ticker} filings reading: ${lower(flip.to)} (was: ${lower(flip.from)}).`;
 }
 
 function flipWhy(h, flip) {
@@ -152,7 +152,7 @@ export function buildFeed(holdings, { today, lastSeen }) {
         const counts = up30 != null && down30 != null ? ` (${up30} up, ${down30} down in 30 days)` : "";
         const headline = big
           ? `Analysts ${change7d > 0 ? "raised" : "cut"} ${t}'s next-year EPS ${Math.abs(change7d * 100).toFixed(0)}% in a week${counts}.`
-          : `Analysts' revisions to ${t}'s next-year EPS lean ${(up30 ?? 0) > (down30 ?? 0) ? "up" : "down"}: ${up30} up, ${down30} down in 30 days${change30d != null ? `; the estimate moved ${signed(change30d)} in 30 days` : ""}.`;
+          : `Analysts' revisions to ${t}'s next-year EPS lean ${(up30 ?? 0) > (down30 ?? 0) ? "up" : "down"}: ${up30} up, ${down30} down in 30 days${change30d != null && Math.abs(change30d) >= 0.005 ? `; the estimate moved ${signed(change30d)} in 30 days` : ""}.`;
         push({ id: `estimates-${t}-${h.cardDate}`, date: h.cardDate, ticker: t, kind: "estimates", href, headline, why: `From analysts' published estimates as of ${shortDay(h.cardDate)}. The data does not say why they changed.` });
       }
     }
