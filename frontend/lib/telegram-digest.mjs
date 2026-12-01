@@ -45,8 +45,19 @@ function linkText(text, tickers, siteUrl) {
   return out + escapeHtml(text.slice(last));
 }
 
+// Short reasons only: boilerplate sentences that read the same every day stay on the Today page.
+function shortWhy(item) {
+  const why = oneLine(item.why);
+  if (item.kind === "move") {
+    if (/^No filing/.test(why)) return "No company news on record.";
+    const same = why.match(/^Same window: (.*?)\./);
+    return same ? `Same window: ${same[1]}.` : "";
+  }
+  return ["earnings-soon", "earnings-reported", "flip"].includes(item.kind) ? why : "";
+}
+
 function itemLine(item, siteUrl) {
-  const headline = oneLine(item.headline), why = oneLine(item.why);
+  const headline = oneLine(item.headline), why = shortWhy(item);
   const tickers = item.tickers?.length ? item.tickers : item.ticker ? [item.ticker] : [];
   const full = why ? `${headline} ${why}` : headline;
   return `• ${linkText(full.length <= SHORT_LINE ? full : headline, tickers, siteUrl)}`;
@@ -70,7 +81,8 @@ function upcomingLine(upcoming, items) {
  * @returns {{ text: string, quiet: boolean }}
  */
 export function formatDigest({ items, quietLine = null, marketDate = null, lastSeen = null, spy = null, regime = null, upcoming = [], siteUrl, maxLength = TELEGRAM_LIMIT }) {
-  const fresh = (items ?? []).filter((item) => item.isNew === true);
+  // Market-driven reading changes (crowding, flow, macro, price) follow prices; they stay on Today, not in a push.
+  const fresh = (items ?? []).filter((item) => item.isNew === true && item.kind !== "market-flips");
   const closeLabel = marketDate ? `${shortDay(marketDate)} close` : "Latest close";
   if (!fresh.length) {
     const since = lastSeen ? shortDay(lastSeen) : "the last digest";

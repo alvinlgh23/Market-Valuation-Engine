@@ -12,7 +12,7 @@ const one = digest([item("NET")]);
 assert.equal(one.quiet, false);
 assert.equal(one.text, [
   "CHAINSTOX · Nov 30 close", "S&amp;P +0.6% · Regime: healthy rotation", "",
-  `• <a href="${siteUrl}/company/NET"><b>NET</b></a> +21% in 5 days, S&amp;P +6% (2.3× normal). No filing, estimate or earnings change on record.`, "",
+  `• <a href="${siteUrl}/company/NET"><b>NET</b></a> +21% in 5 days, S&amp;P +6% (2.3× normal). No company news on record.`, "",
   `Today → <a href="${siteUrl}/">${siteUrl}/</a>`,
 ].join("\n"));
 assert.equal(escapeHtml("a&b<c>d"), "a&amp;b&lt;c&gt;d");
@@ -25,9 +25,11 @@ const linked = digest([item("A", { headline: "A and AA and A again." })]).text;
 assert.equal((linked.match(/<a href="[^"]*\/company\/A">/g) ?? []).length, 1);
 assert.ok(!linked.includes("/company/AA"));
 assert.ok(digest([item("BRK.B", { headline: "BRK.B +9% on Nov 30." })]).text.includes(`/company/BRK.B"><b>BRK.B</b>`));
-const group = digest([item(null, { kind: "market-flips", tickers: ["AMD", "NVDA"], headline: "Market-driven readings changed for AMD, NVDA (crowding).", why: "These follow prices." })]).text;
-assert.ok(group.includes("/company/AMD") && group.includes("/company/NVDA"));
-assert.equal(group.match(/^•/gm).length, 1, "one grouped line");
+const group = digest([item(null, { kind: "market-flips", tickers: ["AMD", "NVDA"], headline: "Market-driven readings changed for AMD, NVDA (crowding).", why: "These follow prices." })]);
+assert.equal(group.quiet, true, "market-driven reading changes alone are not pushed");
+assert.ok(!digest([item("NET"), item(null, { kind: "market-flips", tickers: ["AMD"], headline: "Market-driven readings changed for AMD (price).", why: "" })]).text.includes("Market-driven"));
+const est = digest([item("NVDA", { kind: "estimates", headline: "Analysts raised NVDA's next-year EPS 4% in a week.", why: "From analysts' published estimates as of Dec 1." })]).text;
+assert.ok(!est.includes("published estimates"), "boilerplate reasons stay on Today");
 
 // a long reason is dropped, the headline stays
 const longWhy = digest([item("CRM", { headline: "CRM reports tomorrow (Dec 2).", why: "x".repeat(300) })]).text;
