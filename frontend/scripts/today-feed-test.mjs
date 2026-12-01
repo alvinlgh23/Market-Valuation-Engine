@@ -66,15 +66,15 @@ const named = feed([base("NET", { last5d: { to: "2026-11-30", stock: 0.21, spy: 
 assert.match(named.why, /earnings Dec 2/);
 assert.doesNotMatch(named.why, /No filing/);
 assert.match(feed([base("A", { day: day(0.2, 0, 0.02, "2026-11-30", 3) })]).items[0].headline, /since Nov 27 close/);
+assert.deepEqual(kinds([base("A", { day: day(0.05, 0, 0.02, "2026-11-30", 1) })]), ["move"], "5% vs a 2% range fires over one session");
+assert.deepEqual(kinds([base("A", { day: day(0.05, 0, 0.02, "2026-11-30", 3) })]), [], "but not over three sessions (range 3.5%)");
 
 // 5. estimates
 const est = (change7d, up30, down30, change30d = null) => base("A", { estimates: { change7d, change30d, up30, down30 } });
 assert.deepEqual(kinds([est(0.03, 0, 0)]), ["estimates"]);
 assert.deepEqual(kinds([est(0.0299, 0, 0)]), []);
 assert.deepEqual(kinds([est(-0.03, 0, 0)]), ["estimates"]);
-assert.deepEqual(kinds([est(0, 5, 1)]), ["estimates"]);
-assert.deepEqual(kinds([est(0, 5, 2)]), [], "5 up vs 2 down is not 3x");
-assert.deepEqual(kinds([est(0, 4, 0)]), [], "below 5 revisions");
+assert.deepEqual(kinds([est(0, 25, 3)]), [], "a one-sided run of revisions alone is not news");
 assert.equal(feed([est(0.04, 7, 0)]).items[0].headline, "Analysts raised A's next-year EPS 4% in a week (7 up, 0 down in 30 days).");
 assert.match(feed([est(-0.05, 1, 4)]).items[0].headline, /^Analysts cut A's/);
 

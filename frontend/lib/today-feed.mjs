@@ -25,8 +25,8 @@ export const EARNINGS_SOON_RULE = "Shown when a holding reports earnings today o
 export const EARNINGS_REPORTED_RULE = "Shown for 7 days after a holding reports. It lists the readings that changed on or after the report date; it does not say the report caused them.";
 export const FLIP_RULE = "Shown when the stored card records a change in the filings, estimates or valuation reading in the last 7 days. Changes caused only by a new version of our rules are left out.";
 export const MARKET_FLIPS_RULE = "Crowding, money-flow and macro readings follow prices and markets, not the company's own filings, so they are grouped into one line a day. Changes caused only by a new version of our rules are left out.";
-export const MOVE_RULE = "Shown when the last session's move beats the S&P 500 by more than 2 times the stock's normal daily range, or when its last-5-day move is at least 2 times its normal range (only if the day rule did not fire). Normal range comes from the stock's own past two years of moves, not from the news.";
-export const ESTIMATES_RULE = "Shown when analysts' next-year EPS estimate moved 3% or more in a week, or when the 30-day revisions are 5 or more on one side and at least 3 times the other side. From published analyst estimates; it does not say why they changed.";
+export const MOVE_RULE = "Shown when the last session's move beats the S&P 500 by more than 2 times the stock's normal daily range (scaled up when the gap spans several sessions), or when its last-5-day move is at least 2 times its normal range (only if the day rule did not fire). Normal range comes from the stock's own past two years of moves, not from the news.";
+export const ESTIMATES_RULE = "Shown when analysts' next-year EPS estimate moved 3% or more in a week. A one-sided run of revisions alone is not shown: it lasts for weeks and would repeat every day. From published analyst estimates; it does not say why they changed.";
 export const FILING_RULE = "Shown for 7 days after a new filing was read by AI. The AI note is checked: its quote must match the filing word for word. It is never counted in any reading.";
 
 export const KIND_ORDER = ["earnings-soon", "earnings-reported", "flip", "market-flips", "move", "estimates", "filing"];
@@ -144,15 +144,10 @@ export function buildFeed(holdings, { today, lastSeen }) {
     // 5. Estimates
     const e = h.estimates;
     if (e && h.cardDate && inWindow(h.cardDate, today)) {
-      const { change7d, change30d, up30, down30 } = e;
-      const big = change7d != null && Math.abs(change7d) >= 0.03;
-      const hi = Math.max(up30 ?? 0, down30 ?? 0), lo = Math.min(up30 ?? 0, down30 ?? 0);
-      const lopsided = hi >= 5 && hi >= 3 * lo;
-      if (big || lopsided) {
+      const { change7d, up30, down30 } = e;
+      if (change7d != null && Math.abs(change7d) >= 0.03) {
         const counts = up30 != null && down30 != null ? ` (${up30} up, ${down30} down in 30 days)` : "";
-        const headline = big
-          ? `Analysts ${change7d > 0 ? "raised" : "cut"} ${t}'s next-year EPS ${Math.abs(change7d * 100).toFixed(0)}% in a week${counts}.`
-          : `Analysts' revisions to ${t}'s next-year EPS lean ${(up30 ?? 0) > (down30 ?? 0) ? "up" : "down"}: ${up30} up, ${down30} down in 30 days${change30d != null && Math.abs(change30d) >= 0.005 ? `; the estimate moved ${signed(change30d)} in 30 days` : ""}.`;
+        const headline = `Analysts ${change7d > 0 ? "raised" : "cut"} ${t}'s next-year EPS ${Math.abs(change7d * 100).toFixed(0)}% in a week${counts}.`;
         push({ id: `estimates-${t}-${h.cardDate}`, date: h.cardDate, ticker: t, kind: "estimates", href, headline, why: `From analysts' published estimates as of ${shortDay(h.cardDate)}. The data does not say why they changed.` });
       }
     }
@@ -199,8 +194,10 @@ export function buildFeed(holdings, { today, lastSeen }) {
   for (const h of holdings) {
     const t = h.ticker, d = h.day;
     let move = null;
-    if (d?.stock != null && d.spy != null && d.normal != null && d.to && inWindow(d.to, today) && Math.abs(d.stock - d.spy) > 2 * d.normal) {
-      const times = Math.abs(d.stock - d.spy) / d.normal;
+    // A gap of several sessions (a weekend plus a holiday, a missed refresh) widens the normal range by √sessions.
+    const range = d?.normal != null ? d.normal * Math.sqrt(Math.max(1, d.tradingDays ?? 1)) : null;
+    if (d?.stock != null && d.spy != null && range != null && d.to && inWindow(d.to, today) && Math.abs(d.stock - d.spy) > 2 * range) {
+      const times = Math.abs(d.stock - d.spy) / range;
       const span = d.tradingDays != null && d.tradingDays > 1 ? `since ${shortDay(d.from ?? undefined)} close` : `on ${shortDay(d.to)}`;
       move = { date: d.to, text: `${t} ${signed(d.stock)} ${span}, S&P ${signed(d.spy)}: about ${times.toFixed(1)}× its normal daily range.`, key: "day" };
     } else if (h.last5d?.stock != null && h.z5d != null && Math.abs(h.z5d) >= 2 && h.last5d.to && inWindow(h.last5d.to, today)) {
