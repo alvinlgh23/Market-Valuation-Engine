@@ -313,10 +313,44 @@ def test_sp500_members_map_by_gics_before_yahoo(tmp_path, monkeypatch):
     cache.mkdir(parents=True)
     (cache / "members.json").write_text('[{"symbol": "UBER", "sector": "Industrials"}, {"symbol": "BRK.B", "sector": "Financials"}]')
     monkeypatch.setattr(cv, "ROOT", tmp_path)
+    import business_groups
+    monkeypatch.setattr(business_groups, "DATA_PATH", tmp_path / "no-groups.json")   # the rule-based path alone
     assert cv.sector_etf_for("UBER", "Technology")[0] == "XLI"
     assert cv.sector_etf_for("BRK-B", None)[0] == "XLF"
     assert cv.sector_etf_for("SHOP", "Technology") == ("XLK", "proxy from Yahoo sector 'Technology'")   # outside the S&P 500
     assert cv.sector_etf_for("TSM", "Technology")[0] == "SMH"   # the sector engine's own list still comes first
+
+
+def test_software_reads_against_igv_and_the_narrowest_list_wins(tmp_path, monkeypatch):
+    """Owner-approved 2026-12-01: XLK is mostly chips and mega caps, so software names read against IGV."""
+    import business_groups
+    monkeypatch.setattr(business_groups, "DATA_PATH", tmp_path / "no-groups.json")   # the rule-based path alone
+    cache = tmp_path / ".cache" / "market_earnings"
+    cache.mkdir(parents=True)
+    (cache / "members.json").write_text('[{"symbol": "PLTR", "sector": "Information Technology"}, {"symbol": "AAPL", "sector": "Information Technology"}]')
+    monkeypatch.setattr(cv, "ROOT", tmp_path)
+    assert cv.sector_etf_for("MSFT", "Technology")[0] == "IGV"     # on both the XLK and IGV lists: the narrower one
+    assert cv.sector_etf_for("CRM", "Technology")[0] == "IGV"
+    assert cv.sector_etf_for("PANW", "Technology")[0] == "CIBR"
+    assert cv.sector_etf_for("NET", "Technology", "Software - Infrastructure")[0] == "CIBR"   # its list beats the industry
+    assert cv.sector_etf_for("NVDA", "Technology")[0] == "SMH"
+    assert cv.sector_etf_for("AAPL", "Technology")[0] == "XLK"     # only on a broad list
+    assert cv.sector_etf_for("PLTR", "Technology", "Software - Infrastructure")[0] == "IGV"   # industry before GICS
+    assert cv.sector_etf_for("PLTR", "Technology")[0] == "XLK"     # no industry known: GICS as before
+    assert cv.sector_etf_for("ZZZZ", "Technology", "Software - Application") == ("IGV", "Yahoo industry 'Software - Application' (software reads against the software ETF)")
+    assert cv.VERDICT_RULES_VERSION >= "2026-12-01"
+
+
+def test_flow_evidence_says_when_breadth_is_older_than_prices(tmp_path):
+    store = SignalStore(tmp_path)
+    start = dt.date(2026, 6, 1)
+    store.append([observation("sector.IGV.rel_1m", (start + dt.timedelta(days=i)).isoformat(), -0.05 + i * 0.0001, source="t", source_state="LIVE") for i in range(80)])
+    last = (start + dt.timedelta(days=79)).isoformat()
+    axis = cv.flow_axis("MSFT", "IGV", "test", store, None, {"as_of": "2026-08-01", "breadth_50": 0.2}, set())
+    assert axis["detail"]["relative_strength_as_of"] == last
+    assert "IGV (measured to 2026-08-01)" in axis["evidence"][1]
+    same = cv.flow_axis("MSFT", "IGV", "test", store, None, {"as_of": last, "breadth_50": 0.2}, set())
+    assert same["evidence"][1].startswith("IGV: ")
 
 
 def test_fast_growth_references_fade_over_five_years():
@@ -434,3 +468,22 @@ def test_unfiled_newer_results_are_named_on_the_fundamentals_reading():
              "next_catalysts": {"last_earnings": "2026-10-28"}}
     cv.mark_unfiled_results(fresh)
     assert "newer_results_unfiled" not in fresh["axes"]["fundamentals"]["detail"]["quarterly"]
+
+
+def test_a_stored_business_group_picks_the_benchmark_first(tmp_path, monkeypatch):
+    """Mock v2: grouped by description -> the group's ETF; unclear -> the rule-based benchmark."""
+    import json
+    import business_groups
+    path = tmp_path / "groups.json"
+    path.write_text(json.dumps({"version": "test@1/abc", "groups": {key: {"name": v["name"], "etf": v["etf"], "anchors": v["anchors"]} for key, v in business_groups.GROUPS.items()},
+                                "companies": {"ORCL": {"state": "GROUPED", "group": "AI_INFRA", "similarity": 0.686, "gap": 0.024, "ranked": [["AI_INFRA", 0.686], ["APP_SOFTWARE", 0.662]]},
+                                              "META": {"state": "UNCLEAR", "group": None, "similarity": 0.653, "gap": 0.015},
+                                              "SHOP": {"state": "OVERRIDE", "group": "APP_SOFTWARE", "reason": "Commerce software sold to merchants."}}}))
+    monkeypatch.setattr(business_groups, "DATA_PATH", path)
+    etf, note = cv.sector_etf_for("ORCL", "Technology")
+    assert etf == "XLK" and "AI infrastructure / cloud" in note and "0.686" in note      # v1 alone would say IGV
+    assert cv.sector_etf_for("META", "Communication Services")[0] == "XLC"              # unclear: listed rule
+    assert cv.sector_etf_for("SHOP", "Technology") == ("IGV", "business group 'Application layer' from its description (corrected by hand: Commerce software sold to merchants.)")
+    assert business_groups.group_for("ORCL")["ranked"][0] == ["AI infrastructure / cloud", 0.686]
+    assert "+groups:" in cv.VERDICT_SOURCE
+    assert cv.change_origin("company_verdict@2026-12-01+groups:a@1/x", "company_verdict@2026-12-01+groups:a@1/y") == "RULES"

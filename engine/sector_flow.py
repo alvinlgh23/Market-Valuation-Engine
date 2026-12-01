@@ -98,14 +98,14 @@ def metrics_at(etf: str, day, prepared: dict[str, Any], members: list[str]) -> d
     }
 
 
-def backfill(years: float = 2.0, store: SignalStore | None = None, frames: dict[str, Any] | None = None) -> dict[str, Any]:
+def backfill(years: float = 2.0, store: SignalStore | None = None, frames: dict[str, Any] | None = None, period: str = "3y") -> dict[str, Any]:
     import Valuation_model as vm
     import pandas as pd
 
     store = store or SignalStore()
     universe = {etf: [member for member in vm.SECTOR_CANDIDATES.get(etf, []) if member != etf] for etf in vm.SECTOR_ETFS}
     if frames is None:
-        frames = download_ohlcv(list(universe) + [member for members in universe.values() for member in members] + ["SPY"])
+        frames = download_ohlcv(list(universe) + [member for members in universe.values() for member in members] + ["SPY"], period=period)
     prepared = prepare(frames)
     if "SPY" not in prepared:
         return {"state": "FAILED", "error": "SPY unavailable; no trading calendar.", "written": 0}

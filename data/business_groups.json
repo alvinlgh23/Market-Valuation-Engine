@@ -1,0 +1,1420 @@
+{
+ "version": "bge-small-en-v1.5@5c38ec7/c9f523ad",
+ "model": "BAAI/bge-small-en-v1.5",
+ "revision": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+ "margin": 0.02,
+ "built_at": "2026-12-01",
+ "source": "Yahoo Finance business summary (longBusinessSummary)",
+ "groups": {
+  "SEMIS": {
+   "name": "Chips",
+   "etf": "SMH",
+   "anchors": [
+    "Designs and sells semiconductor chips: graphics processors, CPUs, AI accelerators, networking chips.",
+    "Manufactures memory and storage chips such as DRAM and NAND flash.",
+    "Makes equipment and tools used to fabricate semiconductor wafers.",
+    "Operates a semiconductor foundry that manufactures chips for other companies."
+   ]
+  },
+  "AI_INFRA": {
+   "name": "AI infrastructure / cloud",
+   "etf": "XLK",
+   "anchors": [
+    "Builds and operates data centers and colocation facilities.",
+    "Sells servers, storage systems and networking switches for data centers.",
+    "Provides power, cooling and electrical equipment for data centers.",
+    "Offers cloud infrastructure: computing capacity, storage and databases rented to businesses."
+   ]
+  },
+  "APP_SOFTWARE": {
+   "name": "Application layer",
+   "etf": "IGV",
+   "anchors": [
+    "Sells business software by subscription: CRM, marketing, sales and customer service applications.",
+    "Provides analytics, data and AI platforms that enterprises use to build applications.",
+    "Sells productivity, collaboration, design and workflow software to companies.",
+    "Provides software for finance, payroll, human resources and accounting."
+   ]
+  },
+  "CYBER": {
+   "name": "Cybersecurity",
+   "etf": "CIBR",
+   "anchors": [
+    "Provides cybersecurity: firewalls, endpoint protection, identity and access management.",
+    "Protects networks, cloud workloads and data from cyber attacks and threats."
+   ]
+  },
+  "CONSUMER_INTERNET": {
+   "name": "Consumer internet / media",
+   "etf": "XLC",
+   "anchors": [
+    "Runs a social network and earns money from online advertising.",
+    "Operates a search engine and online video platform funded by advertising.",
+    "Streams movies, series and music to subscribers.",
+    "Runs an online marketplace and e-commerce platform for consumers."
+   ]
+  },
+  "DEVICES": {
+   "name": "Devices",
+   "etf": "XLK",
+   "anchors": [
+    "Designs and sells smartphones, personal computers, tablets and wearables to consumers."
+   ]
+  },
+  "TELECOM": {
+   "name": "Telecom / cable",
+   "etf": "XLC",
+   "anchors": [
+    "Provides wireless phone, broadband internet and cable TV services."
+   ]
+  }
+ },
+ "corrections": {
+  "WDC": {
+   "group": "SEMIS",
+   "reason": "Storage maker listed with the memory makers in the chip ETF; the model put it with data-center hardware."
+  },
+  "DELL": {
+   "group": "AI_INFRA",
+   "reason": "Sells servers and storage for data centers; the model put it with chip makers."
+  },
+  "EQIX": {
+   "group": "AI_INFRA",
+   "reason": "Builds and runs data centers; the model put it with business software."
+  },
+  "ADBE": {
+   "group": "APP_SOFTWARE",
+   "reason": "Creative and document software sold by subscription; the model put it with consumer internet."
+  },
+  "SHOP": {
+   "group": "APP_SOFTWARE",
+   "reason": "Commerce software sold to merchants; the model put it with consumer internet."
+  },
+  "APP": {
+   "group": "APP_SOFTWARE",
+   "reason": "Advertising software sold to app developers; the model put it with consumer internet."
+  }
+ },
+ "companies": {
+  "AAPL": {
+   "state": "GROUPED",
+   "group": "DEVICES",
+   "similarity": 0.654,
+   "gap": 0.047,
+   "ranked": [
+    [
+     "DEVICES",
+     0.654
+    ],
+    [
+     "CONSUMER_INTERNET",
+     0.607
+    ],
+    [
+     "APP_SOFTWARE",
+     0.598
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Consumer Electronics",
+   "description_sha": "8ad2c75311b1"
+  },
+  "ADBE": {
+   "state": "OVERRIDE",
+   "group": "APP_SOFTWARE",
+   "reason": "Creative and document software sold by subscription; the model put it with consumer internet.",
+   "model_group": "CONSUMER_INTERNET",
+   "similarity": 0.616,
+   "ranked": [
+    [
+     "CONSUMER_INTERNET",
+     0.65
+    ],
+    [
+     "APP_SOFTWARE",
+     0.616
+    ],
+    [
+     "SEMIS",
+     0.557
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Software - Application",
+   "description_sha": "0dc27e3d32d7"
+  },
+  "AMAT": {
+   "state": "GROUPED",
+   "group": "SEMIS",
+   "similarity": 0.651,
+   "gap": 0.087,
+   "ranked": [
+    [
+     "SEMIS",
+     0.651
+    ],
+    [
+     "AI_INFRA",
+     0.564
+    ],
+    [
+     "APP_SOFTWARE",
+     0.559
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Semiconductor Equipment & Materials",
+   "description_sha": "951a18902475"
+  },
+  "AMD": {
+   "state": "GROUPED",
+   "group": "SEMIS",
+   "similarity": 0.684,
+   "gap": 0.065,
+   "ranked": [
+    [
+     "SEMIS",
+     0.684
+    ],
+    [
+     "APP_SOFTWARE",
+     0.619
+    ],
+    [
+     "AI_INFRA",
+     0.618
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Semiconductors",
+   "description_sha": "ae0221c13536"
+  },
+  "AMZN": {
+   "state": "UNCLEAR",
+   "group": null,
+   "similarity": 0.632,
+   "gap": 0.001,
+   "ranked": [
+    [
+     "CONSUMER_INTERNET",
+     0.632
+    ],
+    [
+     "DEVICES",
+     0.631
+    ],
+    [
+     "APP_SOFTWARE",
+     0.629
+    ]
+   ],
+   "reason": "Consumer internet / media (0.632) and Devices (0.631) are closer than 0.02; the rule-based benchmark is kept.",
+   "sector": "Consumer Cyclical",
+   "industry": "Internet Retail",
+   "description_sha": "5d3f6a75aee7"
+  },
+  "ANET": {
+   "state": "UNCLEAR",
+   "group": null,
+   "similarity": 0.65,
+   "gap": 0.016,
+   "ranked": [
+    [
+     "APP_SOFTWARE",
+     0.65
+    ],
+    [
+     "AI_INFRA",
+     0.634
+    ],
+    [
+     "CONSUMER_INTERNET",
+     0.622
+    ]
+   ],
+   "reason": "Application layer (0.650) and AI infrastructure / cloud (0.634) are closer than 0.02; the rule-based benchmark is kept.",
+   "sector": "Technology",
+   "industry": "Computer Hardware",
+   "description_sha": "34e04cef4873"
+  },
+  "APP": {
+   "state": "OVERRIDE",
+   "group": "APP_SOFTWARE",
+   "reason": "Advertising software sold to app developers; the model put it with consumer internet.",
+   "model_group": "CONSUMER_INTERNET",
+   "similarity": 0.662,
+   "ranked": [
+    [
+     "CONSUMER_INTERNET",
+     0.692
+    ],
+    [
+     "APP_SOFTWARE",
+     0.662
+    ],
+    [
+     "DEVICES",
+     0.599
+    ]
+   ],
+   "sector": "Communication Services",
+   "industry": "Advertising Agencies",
+   "description_sha": "4be8490b5aa5"
+  },
+  "ASML": {
+   "state": "GROUPED",
+   "group": "SEMIS",
+   "similarity": 0.631,
+   "gap": 0.057,
+   "ranked": [
+    [
+     "SEMIS",
+     0.631
+    ],
+    [
+     "APP_SOFTWARE",
+     0.574
+    ],
+    [
+     "AI_INFRA",
+     0.526
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Semiconductor Equipment & Materials",
+   "description_sha": "3c54f1f742fc"
+  },
+  "AVGO": {
+   "state": "GROUPED",
+   "group": "SEMIS",
+   "similarity": 0.652,
+   "gap": 0.025,
+   "ranked": [
+    [
+     "SEMIS",
+     0.652
+    ],
+    [
+     "AI_INFRA",
+     0.627
+    ],
+    [
+     "CYBER",
+     0.606
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Semiconductors",
+   "description_sha": "0f7704cd5cd1"
+  },
+  "CAT": {
+   "state": "NOT_GROUPED",
+   "group": null,
+   "reason": "Yahoo sector 'Industrials' is outside technology and communication; its GICS sector is used.",
+   "sector": "Industrials",
+   "industry": "Farm & Heavy Construction Machinery",
+   "description_sha": "7296c955bfb9"
+  },
+  "CHKP": {
+   "state": "GROUPED",
+   "group": "CYBER",
+   "similarity": 0.683,
+   "gap": 0.066,
+   "ranked": [
+    [
+     "CYBER",
+     0.683
+    ],
+    [
+     "APP_SOFTWARE",
+     0.617
+    ],
+    [
+     "CONSUMER_INTERNET",
+     0.566
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Software - Infrastructure",
+   "description_sha": "d0c8ad47976d"
+  },
+  "CHTR": {
+   "state": "GROUPED",
+   "group": "TELECOM",
+   "similarity": 0.682,
+   "gap": 0.104,
+   "ranked": [
+    [
+     "TELECOM",
+     0.682
+    ],
+    [
+     "CYBER",
+     0.578
+    ],
+    [
+     "CONSUMER_INTERNET",
+     0.577
+    ]
+   ],
+   "sector": "Communication Services",
+   "industry": "Telecom Services",
+   "description_sha": "9d1cff3ddece"
+  },
+  "CMCSA": {
+   "state": "GROUPED",
+   "group": "TELECOM",
+   "similarity": 0.681,
+   "gap": 0.043,
+   "ranked": [
+    [
+     "TELECOM",
+     0.681
+    ],
+    [
+     "CONSUMER_INTERNET",
+     0.638
+    ],
+    [
+     "AI_INFRA",
+     0.605
+    ]
+   ],
+   "sector": "Communication Services",
+   "industry": "Telecom Services",
+   "description_sha": "1b75182eb4bd"
+  },
+  "COST": {
+   "state": "NOT_GROUPED",
+   "group": null,
+   "reason": "Yahoo sector 'Consumer Defensive' is outside technology and communication; its GICS sector is used.",
+   "sector": "Consumer Defensive",
+   "industry": "Discount Stores",
+   "description_sha": "f54cf087c1a9"
+  },
+  "CRM": {
+   "state": "GROUPED",
+   "group": "APP_SOFTWARE",
+   "similarity": 0.682,
+   "gap": 0.042,
+   "ranked": [
+    [
+     "APP_SOFTWARE",
+     0.682
+    ],
+    [
+     "CONSUMER_INTERNET",
+     0.64
+    ],
+    [
+     "AI_INFRA",
+     0.576
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Software - Application",
+   "description_sha": "a2f91ab2c99e"
+  },
+  "CRWD": {
+   "state": "UNCLEAR",
+   "group": null,
+   "similarity": 0.643,
+   "gap": 0.017,
+   "ranked": [
+    [
+     "CYBER",
+     0.643
+    ],
+    [
+     "APP_SOFTWARE",
+     0.626
+    ],
+    [
+     "CONSUMER_INTERNET",
+     0.595
+    ]
+   ],
+   "reason": "Cybersecurity (0.643) and Application layer (0.626) are closer than 0.02; the rule-based benchmark is kept.",
+   "sector": "Technology",
+   "industry": "Software - Infrastructure",
+   "description_sha": "1f414c68eeaa"
+  },
+  "DDOG": {
+   "state": "UNCLEAR",
+   "group": null,
+   "similarity": 0.682,
+   "gap": 0.001,
+   "ranked": [
+    [
+     "CYBER",
+     0.682
+    ],
+    [
+     "APP_SOFTWARE",
+     0.681
+    ],
+    [
+     "AI_INFRA",
+     0.612
+    ]
+   ],
+   "reason": "Cybersecurity (0.682) and Application layer (0.681) are closer than 0.02; the rule-based benchmark is kept.",
+   "sector": "Technology",
+   "industry": "Software - Application",
+   "description_sha": "c0b745601ef4"
+  },
+  "DELL": {
+   "state": "OVERRIDE",
+   "group": "AI_INFRA",
+   "reason": "Sells servers and storage for data centers; the model put it with chip makers.",
+   "model_group": "SEMIS",
+   "similarity": 0.615,
+   "ranked": [
+    [
+     "SEMIS",
+     0.644
+    ],
+    [
+     "AI_INFRA",
+     0.615
+    ],
+    [
+     "APP_SOFTWARE",
+     0.576
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Computer Hardware",
+   "description_sha": "ec552c82ebaf"
+  },
+  "DIS": {
+   "state": "GROUPED",
+   "group": "CONSUMER_INTERNET",
+   "similarity": 0.611,
+   "gap": 0.056,
+   "ranked": [
+    [
+     "CONSUMER_INTERNET",
+     0.611
+    ],
+    [
+     "SEMIS",
+     0.555
+    ],
+    [
+     "TELECOM",
+     0.553
+    ]
+   ],
+   "sector": "Communication Services",
+   "industry": "Entertainment",
+   "description_sha": "6de0b5ec3e6e"
+  },
+  "DLR": {
+   "state": "GROUPED",
+   "group": "AI_INFRA",
+   "similarity": 0.656,
+   "gap": 0.025,
+   "ranked": [
+    [
+     "AI_INFRA",
+     0.656
+    ],
+    [
+     "APP_SOFTWARE",
+     0.631
+    ],
+    [
+     "CONSUMER_INTERNET",
+     0.613
+    ]
+   ],
+   "sector": "Real Estate",
+   "industry": "REIT - Specialty",
+   "description_sha": "38ad081e6f1b"
+  },
+  "EQIX": {
+   "state": "OVERRIDE",
+   "group": "AI_INFRA",
+   "reason": "Builds and runs data centers; the model put it with business software.",
+   "model_group": "APP_SOFTWARE",
+   "similarity": 0.573,
+   "ranked": [
+    [
+     "APP_SOFTWARE",
+     0.61
+    ],
+    [
+     "AI_INFRA",
+     0.573
+    ],
+    [
+     "CONSUMER_INTERNET",
+     0.565
+    ]
+   ],
+   "sector": "Real Estate",
+   "industry": "REIT - Specialty",
+   "description_sha": "37cefa0a9112"
+  },
+  "FTNT": {
+   "state": "GROUPED",
+   "group": "CYBER",
+   "similarity": 0.666,
+   "gap": 0.096,
+   "ranked": [
+    [
+     "CYBER",
+     0.666
+    ],
+    [
+     "APP_SOFTWARE",
+     0.57
+    ],
+    [
+     "AI_INFRA",
+     0.555
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Software - Infrastructure",
+   "description_sha": "78941ca6ac0d"
+  },
+  "GOOGL": {
+   "state": "GROUPED",
+   "group": "CONSUMER_INTERNET",
+   "similarity": 0.669,
+   "gap": 0.029,
+   "ranked": [
+    [
+     "CONSUMER_INTERNET",
+     0.669
+    ],
+    [
+     "APP_SOFTWARE",
+     0.64
+    ],
+    [
+     "SEMIS",
+     0.604
+    ]
+   ],
+   "sector": "Communication Services",
+   "industry": "Internet Content & Information",
+   "description_sha": "542de72b1d4f"
+  },
+  "HUBS": {
+   "state": "GROUPED",
+   "group": "APP_SOFTWARE",
+   "similarity": 0.696,
+   "gap": 0.059,
+   "ranked": [
+    [
+     "APP_SOFTWARE",
+     0.696
+    ],
+    [
+     "CONSUMER_INTERNET",
+     0.637
+    ],
+    [
+     "AI_INFRA",
+     0.595
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Software - Application",
+   "description_sha": "66498b3b8d6d"
+  },
+  "INTU": {
+   "state": "GROUPED",
+   "group": "APP_SOFTWARE",
+   "similarity": 0.666,
+   "gap": 0.1,
+   "ranked": [
+    [
+     "APP_SOFTWARE",
+     0.666
+    ],
+    [
+     "SEMIS",
+     0.566
+    ],
+    [
+     "CONSUMER_INTERNET",
+     0.554
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Software - Application",
+   "description_sha": "cdca63f99680"
+  },
+  "JPM": {
+   "state": "NOT_GROUPED",
+   "group": null,
+   "reason": "Yahoo sector 'Financial Services' is outside technology and communication; its GICS sector is used.",
+   "sector": "Financial Services",
+   "industry": "Banks - Diversified",
+   "description_sha": "6ab123675e2c"
+  },
+  "KLAC": {
+   "state": "GROUPED",
+   "group": "SEMIS",
+   "similarity": 0.682,
+   "gap": 0.124,
+   "ranked": [
+    [
+     "SEMIS",
+     0.682
+    ],
+    [
+     "APP_SOFTWARE",
+     0.558
+    ],
+    [
+     "AI_INFRA",
+     0.548
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Semiconductor Equipment & Materials",
+   "description_sha": "3892724803c7"
+  },
+  "LLY": {
+   "state": "NOT_GROUPED",
+   "group": null,
+   "reason": "Yahoo sector 'Healthcare' is outside technology and communication; its GICS sector is used.",
+   "sector": "Healthcare",
+   "industry": "Drug Manufacturers - General",
+   "description_sha": "a5da584d7081"
+  },
+  "LRCX": {
+   "state": "GROUPED",
+   "group": "SEMIS",
+   "similarity": 0.628,
+   "gap": 0.064,
+   "ranked": [
+    [
+     "SEMIS",
+     0.628
+    ],
+    [
+     "APP_SOFTWARE",
+     0.564
+    ],
+    [
+     "AI_INFRA",
+     0.56
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Semiconductor Equipment & Materials",
+   "description_sha": "8115a53a3291"
+  },
+  "MDB": {
+   "state": "GROUPED",
+   "group": "APP_SOFTWARE",
+   "similarity": 0.62,
+   "gap": 0.036,
+   "ranked": [
+    [
+     "APP_SOFTWARE",
+     0.62
+    ],
+    [
+     "AI_INFRA",
+     0.584
+    ],
+    [
+     "CONSUMER_INTERNET",
+     0.559
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Software - Infrastructure",
+   "description_sha": "d9cfd01d70a6"
+  },
+  "META": {
+   "state": "UNCLEAR",
+   "group": null,
+   "similarity": 0.653,
+   "gap": 0.015,
+   "ranked": [
+    [
+     "APP_SOFTWARE",
+     0.653
+    ],
+    [
+     "CONSUMER_INTERNET",
+     0.638
+    ],
+    [
+     "DEVICES",
+     0.558
+    ]
+   ],
+   "reason": "Application layer (0.653) and Consumer internet / media (0.638) are closer than 0.02; the rule-based benchmark is kept.",
+   "sector": "Communication Services",
+   "industry": "Internet Content & Information",
+   "description_sha": "800c6e1cccae"
+  },
+  "MRVL": {
+   "state": "UNCLEAR",
+   "group": null,
+   "similarity": 0.688,
+   "gap": 0.017,
+   "ranked": [
+    [
+     "SEMIS",
+     0.688
+    ],
+    [
+     "AI_INFRA",
+     0.671
+    ],
+    [
+     "CYBER",
+     0.596
+    ]
+   ],
+   "reason": "Chips (0.688) and AI infrastructure / cloud (0.671) are closer than 0.02; the rule-based benchmark is kept.",
+   "sector": "Technology",
+   "industry": "Semiconductors",
+   "description_sha": "cc4ed6b43355"
+  },
+  "MSFT": {
+   "state": "GROUPED",
+   "group": "APP_SOFTWARE",
+   "similarity": 0.675,
+   "gap": 0.041,
+   "ranked": [
+    [
+     "APP_SOFTWARE",
+     0.675
+    ],
+    [
+     "AI_INFRA",
+     0.634
+    ],
+    [
+     "CONSUMER_INTERNET",
+     0.623
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Software - Infrastructure",
+   "description_sha": "bd7f49d8dbe8"
+  },
+  "MU": {
+   "state": "GROUPED",
+   "group": "SEMIS",
+   "similarity": 0.686,
+   "gap": 0.113,
+   "ranked": [
+    [
+     "SEMIS",
+     0.686
+    ],
+    [
+     "AI_INFRA",
+     0.573
+    ],
+    [
+     "CYBER",
+     0.534
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Semiconductors",
+   "description_sha": "c5ff607cef1c"
+  },
+  "NET": {
+   "state": "GROUPED",
+   "group": "CYBER",
+   "similarity": 0.671,
+   "gap": 0.055,
+   "ranked": [
+    [
+     "CYBER",
+     0.671
+    ],
+    [
+     "AI_INFRA",
+     0.616
+    ],
+    [
+     "APP_SOFTWARE",
+     0.595
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Software - Infrastructure",
+   "description_sha": "6cc159106b6b"
+  },
+  "NFLX": {
+   "state": "GROUPED",
+   "group": "CONSUMER_INTERNET",
+   "similarity": 0.668,
+   "gap": 0.049,
+   "ranked": [
+    [
+     "CONSUMER_INTERNET",
+     0.668
+    ],
+    [
+     "TELECOM",
+     0.619
+    ],
+    [
+     "SEMIS",
+     0.563
+    ]
+   ],
+   "sector": "Communication Services",
+   "industry": "Entertainment",
+   "description_sha": "c2340ae4e568"
+  },
+  "NOW": {
+   "state": "GROUPED",
+   "group": "APP_SOFTWARE",
+   "similarity": 0.612,
+   "gap": 0.044,
+   "ranked": [
+    [
+     "APP_SOFTWARE",
+     0.612
+    ],
+    [
+     "CONSUMER_INTERNET",
+     0.568
+    ],
+    [
+     "CYBER",
+     0.562
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Software - Application",
+   "description_sha": "dc81f9238705"
+  },
+  "NVDA": {
+   "state": "GROUPED",
+   "group": "SEMIS",
+   "similarity": 0.689,
+   "gap": 0.022,
+   "ranked": [
+    [
+     "SEMIS",
+     0.689
+    ],
+    [
+     "APP_SOFTWARE",
+     0.667
+    ],
+    [
+     "AI_INFRA",
+     0.619
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Semiconductors",
+   "description_sha": "1cce008588eb"
+  },
+  "OKTA": {
+   "state": "UNCLEAR",
+   "group": null,
+   "similarity": 0.597,
+   "gap": 0.016,
+   "ranked": [
+    [
+     "CYBER",
+     0.597
+    ],
+    [
+     "APP_SOFTWARE",
+     0.581
+    ],
+    [
+     "AI_INFRA",
+     0.576
+    ]
+   ],
+   "reason": "Cybersecurity (0.597) and Application layer (0.581) are closer than 0.02; the rule-based benchmark is kept.",
+   "sector": "Technology",
+   "industry": "Software - Infrastructure",
+   "description_sha": "051fefe00d77"
+  },
+  "ORCL": {
+   "state": "GROUPED",
+   "group": "AI_INFRA",
+   "similarity": 0.686,
+   "gap": 0.024,
+   "ranked": [
+    [
+     "AI_INFRA",
+     0.686
+    ],
+    [
+     "APP_SOFTWARE",
+     0.662
+    ],
+    [
+     "CYBER",
+     0.609
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Software - Infrastructure",
+   "description_sha": "11731f05e350"
+  },
+  "PANW": {
+   "state": "GROUPED",
+   "group": "CYBER",
+   "similarity": 0.686,
+   "gap": 0.087,
+   "ranked": [
+    [
+     "CYBER",
+     0.686
+    ],
+    [
+     "APP_SOFTWARE",
+     0.599
+    ],
+    [
+     "AI_INFRA",
+     0.569
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Software - Infrastructure",
+   "description_sha": "9978844dce87"
+  },
+  "PLTR": {
+   "state": "GROUPED",
+   "group": "APP_SOFTWARE",
+   "similarity": 0.69,
+   "gap": 0.093,
+   "ranked": [
+    [
+     "APP_SOFTWARE",
+     0.69
+    ],
+    [
+     "CONSUMER_INTERNET",
+     0.597
+    ],
+    [
+     "AI_INFRA",
+     0.581
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Software - Infrastructure",
+   "description_sha": "4684c3e13d17"
+  },
+  "S": {
+   "state": "GROUPED",
+   "group": "CYBER",
+   "similarity": 0.649,
+   "gap": 0.05,
+   "ranked": [
+    [
+     "CYBER",
+     0.649
+    ],
+    [
+     "APP_SOFTWARE",
+     0.599
+    ],
+    [
+     "CONSUMER_INTERNET",
+     0.563
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Software - Infrastructure",
+   "description_sha": "c105abad6f97"
+  },
+  "SHOP": {
+   "state": "OVERRIDE",
+   "group": "APP_SOFTWARE",
+   "reason": "Commerce software sold to merchants; the model put it with consumer internet.",
+   "model_group": "CONSUMER_INTERNET",
+   "similarity": 0.581,
+   "ranked": [
+    [
+     "CONSUMER_INTERNET",
+     0.635
+    ],
+    [
+     "APP_SOFTWARE",
+     0.581
+    ],
+    [
+     "DEVICES",
+     0.557
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Software - Application",
+   "description_sha": "dc1ba220b879"
+  },
+  "SMCI": {
+   "state": "UNCLEAR",
+   "group": null,
+   "similarity": 0.628,
+   "gap": 0.003,
+   "ranked": [
+    [
+     "SEMIS",
+     0.628
+    ],
+    [
+     "AI_INFRA",
+     0.625
+    ],
+    [
+     "APP_SOFTWARE",
+     0.587
+    ]
+   ],
+   "reason": "Chips (0.628) and AI infrastructure / cloud (0.625) are closer than 0.02; the rule-based benchmark is kept.",
+   "sector": "Technology",
+   "industry": "Computer Hardware",
+   "description_sha": "f192786de1df"
+  },
+  "SNDK": {
+   "state": "GROUPED",
+   "group": "SEMIS",
+   "similarity": 0.753,
+   "gap": 0.134,
+   "ranked": [
+    [
+     "SEMIS",
+     0.753
+    ],
+    [
+     "AI_INFRA",
+     0.619
+    ],
+    [
+     "DEVICES",
+     0.616
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Computer Hardware",
+   "description_sha": "1d6623347759"
+  },
+  "SNOW": {
+   "state": "GROUPED",
+   "group": "APP_SOFTWARE",
+   "similarity": 0.675,
+   "gap": 0.097,
+   "ranked": [
+    [
+     "APP_SOFTWARE",
+     0.675
+    ],
+    [
+     "AI_INFRA",
+     0.578
+    ],
+    [
+     "CONSUMER_INTERNET",
+     0.573
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Software - Application",
+   "description_sha": "91da563d0398"
+  },
+  "SPOT": {
+   "state": "GROUPED",
+   "group": "CONSUMER_INTERNET",
+   "similarity": 0.67,
+   "gap": 0.067,
+   "ranked": [
+    [
+     "CONSUMER_INTERNET",
+     0.67
+    ],
+    [
+     "APP_SOFTWARE",
+     0.603
+    ],
+    [
+     "TELECOM",
+     0.538
+    ]
+   ],
+   "sector": "Communication Services",
+   "industry": "Internet Content & Information",
+   "description_sha": "2698b65a4be0"
+  },
+  "T": {
+   "state": "GROUPED",
+   "group": "TELECOM",
+   "similarity": 0.695,
+   "gap": 0.118,
+   "ranked": [
+    [
+     "TELECOM",
+     0.695
+    ],
+    [
+     "DEVICES",
+     0.577
+    ],
+    [
+     "AI_INFRA",
+     0.567
+    ]
+   ],
+   "sector": "Communication Services",
+   "industry": "Telecom Services",
+   "description_sha": "38225e99ba98"
+  },
+  "TEAM": {
+   "state": "GROUPED",
+   "group": "APP_SOFTWARE",
+   "similarity": 0.665,
+   "gap": 0.041,
+   "ranked": [
+    [
+     "APP_SOFTWARE",
+     0.665
+    ],
+    [
+     "AI_INFRA",
+     0.624
+    ],
+    [
+     "CONSUMER_INTERNET",
+     0.612
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Software - Application",
+   "description_sha": "39be9a6687d1"
+  },
+  "TENB": {
+   "state": "GROUPED",
+   "group": "CYBER",
+   "similarity": 0.642,
+   "gap": 0.046,
+   "ranked": [
+    [
+     "CYBER",
+     0.642
+    ],
+    [
+     "APP_SOFTWARE",
+     0.596
+    ],
+    [
+     "AI_INFRA",
+     0.568
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Software - Infrastructure",
+   "description_sha": "1bccda87a45f"
+  },
+  "TMUS": {
+   "state": "GROUPED",
+   "group": "TELECOM",
+   "similarity": 0.682,
+   "gap": 0.106,
+   "ranked": [
+    [
+     "TELECOM",
+     0.682
+    ],
+    [
+     "DEVICES",
+     0.576
+    ],
+    [
+     "CONSUMER_INTERNET",
+     0.569
+    ]
+   ],
+   "sector": "Communication Services",
+   "industry": "Telecom Services",
+   "description_sha": "4ea2dcbb9530"
+  },
+  "TSM": {
+   "state": "GROUPED",
+   "group": "SEMIS",
+   "similarity": 0.676,
+   "gap": 0.099,
+   "ranked": [
+    [
+     "SEMIS",
+     0.676
+    ],
+    [
+     "AI_INFRA",
+     0.577
+    ],
+    [
+     "DEVICES",
+     0.561
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Semiconductors",
+   "description_sha": "65774c4d82ce"
+  },
+  "V": {
+   "state": "NOT_GROUPED",
+   "group": null,
+   "reason": "Yahoo sector 'Financial Services' is outside technology and communication; its GICS sector is used.",
+   "sector": "Financial Services",
+   "industry": "Credit Services",
+   "description_sha": "c009ef41ed2d"
+  },
+  "VRNS": {
+   "state": "UNCLEAR",
+   "group": null,
+   "similarity": 0.657,
+   "gap": 0.006,
+   "ranked": [
+    [
+     "APP_SOFTWARE",
+     0.657
+    ],
+    [
+     "CYBER",
+     0.651
+    ],
+    [
+     "AI_INFRA",
+     0.568
+    ]
+   ],
+   "reason": "Application layer (0.657) and Cybersecurity (0.651) are closer than 0.02; the rule-based benchmark is kept.",
+   "sector": "Technology",
+   "industry": "Software - Infrastructure",
+   "description_sha": "0ef37870f6b5"
+  },
+  "VRT": {
+   "state": "GROUPED",
+   "group": "AI_INFRA",
+   "similarity": 0.665,
+   "gap": 0.052,
+   "ranked": [
+    [
+     "AI_INFRA",
+     0.665
+    ],
+    [
+     "SEMIS",
+     0.613
+    ],
+    [
+     "APP_SOFTWARE",
+     0.612
+    ]
+   ],
+   "sector": "Industrials",
+   "industry": "Electrical Equipment & Parts",
+   "description_sha": "b740c2d293cc"
+  },
+  "VZ": {
+   "state": "GROUPED",
+   "group": "TELECOM",
+   "similarity": 0.71,
+   "gap": 0.117,
+   "ranked": [
+    [
+     "TELECOM",
+     0.71
+    ],
+    [
+     "AI_INFRA",
+     0.593
+    ],
+    [
+     "SEMIS",
+     0.58
+    ]
+   ],
+   "sector": "Communication Services",
+   "industry": "Telecom Services",
+   "description_sha": "025adeedf878"
+  },
+  "WDAY": {
+   "state": "GROUPED",
+   "group": "APP_SOFTWARE",
+   "similarity": 0.665,
+   "gap": 0.093,
+   "ranked": [
+    [
+     "APP_SOFTWARE",
+     0.665
+    ],
+    [
+     "CONSUMER_INTERNET",
+     0.572
+    ],
+    [
+     "AI_INFRA",
+     0.534
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Software - Application",
+   "description_sha": "d60eb1e171e2"
+  },
+  "WDC": {
+   "state": "OVERRIDE",
+   "group": "SEMIS",
+   "reason": "Storage maker listed with the memory makers in the chip ETF; the model put it with data-center hardware.",
+   "model_group": "AI_INFRA",
+   "similarity": 0.636,
+   "ranked": [
+    [
+     "AI_INFRA",
+     0.68
+    ],
+    [
+     "SEMIS",
+     0.636
+    ],
+    [
+     "CYBER",
+     0.589
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Computer Hardware",
+   "description_sha": "4a96c5c1fee5"
+  },
+  "ZS": {
+   "state": "GROUPED",
+   "group": "CYBER",
+   "similarity": 0.658,
+   "gap": 0.082,
+   "ranked": [
+    [
+     "CYBER",
+     0.658
+    ],
+    [
+     "APP_SOFTWARE",
+     0.576
+    ],
+    [
+     "SEMIS",
+     0.541
+    ]
+   ],
+   "sector": "Technology",
+   "industry": "Software - Infrastructure",
+   "description_sha": "db1833354f22"
+  }
+ }
+}

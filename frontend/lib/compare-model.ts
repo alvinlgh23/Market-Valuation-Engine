@@ -104,3 +104,16 @@ export function sortHoldings(holdings: TodayHolding[], key: string, direction: 1
     return (va - vb) * direction || a.ticker.localeCompare(b.ticker);
   });
 }
+
+/** Two holdings side by side (owner-approved 2026-12-01): each measure for A, then for B, with each card's own reading.
+ *  What you give up (A) and what you take on (B), row by row. Nothing is netted or totalled. */
+export type PairRow = { key: string; label: string; hint: string; a: Cell | null; b: Cell | null; aState: string | null; bState: string | null };
+export function pairRows(a: TodayHolding, b: TodayHolding): PairRow[] {
+  return COLUMNS.map((column) => ({
+    key: column.key, label: column.label, hint: column.hint,
+    a: a.compare ? column.cell(a.compare, a) : null,
+    b: b.compare ? column.cell(b.compare, b) : null,
+    aState: column.axis && a.compare ? a.compare.states[column.axis] ?? null : null,
+    bState: column.axis && b.compare ? b.compare.states[column.axis] ?? null : null,
+  }));
+}

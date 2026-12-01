@@ -1,6 +1,7 @@
 "use client";
 import { StatusBadge } from "./StatusBadge";
 import { MarketsOverview } from "../markets/MarketsOverview";
+import { isRotation } from "../markets/RotationReading";
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -28,7 +29,7 @@ export function MarketsResearch({ system }: { section: string; system: ResearchS
   const core = system.modules.core_market.payload ?? {};
   const sectorList = integrateSectorEngineRows((core.sectors ?? []) as SectorEngineRow[], system.modules.core_market.state, system.sector_flow);
   // Checklist 19.2: with no sector chosen, Markets is the whole-market overview.
-  if (!sectorParam) return <MarketsOverview sectorList={sectorList} asOf={sectorList.map((item) => item.lastUpdated).filter((day) => /^\d{4}-/.test(day)).sort().pop()} />;
+  if (!sectorParam) return <MarketsOverview sectorList={sectorList} asOf={sectorList.map((item) => item.lastUpdated).filter((day) => /^\d{4}-/.test(day)).sort().pop()} rotation={isRotation(system.rotation) ? system.rotation : null} />;
   return <MarketsRotationSurface sectorList={sectorList} selectedSector={sectorParam} flow={system.sector_flow} />;
 }
 

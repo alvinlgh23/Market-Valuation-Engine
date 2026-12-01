@@ -84,17 +84,45 @@ def axis(state: str, *, direction: str | None = None, confidence: str = "LOW", e
 
 
 # ---- sector mapping ------------------------------------------------------------------------
-def sector_etf_for(ticker: str, yahoo_sector: str | None) -> tuple[str | None, str]:
+def sector_etf_for(ticker: str, yahoo_sector: str | None, yahoo_industry: str | None = None) -> tuple[str | None, str]:
+    """Owner-approved 2026-12-01 (rotation reading): first the stored business group (business_groups.py); otherwise the
+    narrowest benchmark first. A name on an industry or theme
+    list (SMH, IGV, CIBR ...) reads against that list before a broad sector ETF such as XLK; then Yahoo's software
+    industries read against IGV; then the GICS sector; then Yahoo's sector."""
     import Valuation_model as vm
-    for etf, members in vm.SECTOR_CANDIDATES.items():
-        if ticker.upper() in members and etf != ticker.upper():
-            return etf, "listed constituent in the sector engine's candidate list"
+    import business_groups
+    symbol = ticker.upper()
+    # Mock v2 (owner-approved 2026-12-01): a company grouped by its business description reads against its group's ETF.
+    grouping = business_groups.group_for(symbol)
+    if grouping and grouping.get("state") in ("GROUPED", "OVERRIDE") and grouping.get("etf"):
+        how = (f"corrected by hand: {grouping.get('reason')}" if grouping["state"] == "OVERRIDE"
+               else f"similarity {grouping.get('similarity'):.3f}, {grouping.get('gap'):.3f} ahead of the next group")
+        return grouping["etf"], f"business group '{grouping.get('name')}' from its description ({how})"
+    listed = [etf for etf, members in vm.SECTOR_CANDIDATES.items() if symbol in members and etf != symbol]
+    if listed:
+        narrow = [etf for etf in listed if vm.TIER_OF.get(etf) != "GICS_SECTOR"]
+        return (narrow or listed)[0], "listed constituent in the sector engine's candidate list"
+    industry = str(yahoo_industry or "").strip()
+    if industry.lower() in SOFTWARE_INDUSTRIES:
+        return "IGV", f"Yahoo industry '{industry}' (software reads against the software ETF)"
     # Checklist 18.18: S&P 500 members use their official GICS sector before Yahoo's own label.
     gics = gics_sector(ticker)
     if gics in GICS_SECTOR_ETF:
         return GICS_SECTOR_ETF[gics], f"GICS sector '{gics}' (S&P 500 membership list)"
     etf = YAHOO_SECTOR_ETF.get(str(yahoo_sector or "").strip().lower())
     return (etf, f"proxy from Yahoo sector '{yahoo_sector}'") if etf else (None, "no sector mapping")
+
+
+SOFTWARE_INDUSTRIES = {"software - application", "software - infrastructure"}
+
+
+def stored_industry(ticker: str) -> str | None:
+    """Yahoo industry from the stored company-economics profile, for callers that have no fresh Yahoo data."""
+    try:
+        profile = json.loads((ROOT / ".cache" / "company_economics" / f"{ticker.upper()}.json").read_text())
+    except (OSError, json.JSONDecodeError):
+        return None
+    return ((profile.get("company_economics") or {}).get("company") or {}).get("industry") or (profile.get("normalized_snapshot") or {}).get("industry")
 
 
 GICS_SECTOR_ETF = {"Information Technology": "XLK", "Financials": "XLF", "Health Care": "XLV", "Consumer Discretionary": "XLY",
@@ -227,7 +255,8 @@ def flow_axis(ticker: str, etf: str | None, mapping_note: str, store: SignalStor
     if flow.get("breadth_50") is not None and "breadth_50" not in removed:
         volume_parts.insert(0, f"{flow['breadth_50']:.0%} of {etf}'s top holdings above their 50-day average")
     if volume_parts:
-        evidence.append(f"{etf}: " + ", ".join(volume_parts) + ".")
+        lag = f" (measured to {flow['as_of']})" if flow.get("as_of") and flow["as_of"] < latest_day else ""
+        evidence.append(f"{etf}{lag}: " + ", ".join(volume_parts) + ".")
     elif company_vs_sector_3m is not None:
         evidence.append(f"{ticker} {'leads' if company_vs_sector_3m > 0 else 'lags'} {etf} by {_size(company_vs_sector_3m)} over three months.")
     missing = [] if volume_parts else ["sector volume"]
@@ -240,7 +269,7 @@ def flow_axis(ticker: str, etf: str | None, mapping_note: str, store: SignalStor
             confidence = "LOW"
             evidence.append("Breadth does not confirm the relative-strength reading.")
     return axis(state, direction=direction, confidence=confidence, evidence=evidence, families=["price"], missing=missing,
-                detail={"sector_etf": etf, "mapping": mapping_note, "basis": metric, "relative_strength": latest, "percentile": percentile,
+                detail={"sector_etf": etf, "mapping": mapping_note, "basis": metric, "relative_strength": latest, "relative_strength_as_of": latest_day, "percentile": percentile,
                         "persistence_of_10": held, "company_vs_sector_3m": company_vs_sector_3m, "relative_strength_21_obs_ago": prior,
                         "sector_flow": flow, "removed_by_scorecard": sorted(removed)})
 
@@ -669,8 +698,10 @@ def falsification(economics: dict[str, Any] | None) -> list[str]:
 
 # Checklist 18.13: every recorded card carries the version of the rules that produced it. Raise this
 # whenever a card rule changes, so a reading that moved because the rules moved is not shown as news.
-VERDICT_RULES_VERSION = "2026-11-27"   # history: 24b GICS sectors (18.18); 24c exposures, growth rule (18.20-21); 26 faded references, steady readings (20.2-20.3) and the 25-26 Nov valuation-input changes; 27 lease-only debt counts as zero interest (PLTR)
-VERDICT_SOURCE = f"company_verdict@{VERDICT_RULES_VERSION}"
+VERDICT_RULES_VERSION = "2026-12-01"   # history: 24b GICS sectors (18.18); 24c exposures, growth rule (18.20-21); 26 faded references, steady readings (20.2-20.3) and the 25-26 Nov valuation-input changes; 27 lease-only debt counts as zero interest (PLTR); 12-01 narrowest sector benchmark first, software reads against IGV
+# Mock v2: the business-group rules (model, revision, defining sentences, corrections) are part of the card's rules.
+import business_groups as _business_groups   # noqa: E402
+VERDICT_SOURCE = f"company_verdict@{VERDICT_RULES_VERSION}+groups:{_business_groups.stored_version()}"
 
 
 def change_origin(before_source: str | None, after_source: str | None) -> str:
@@ -872,7 +903,7 @@ def build_card(ticker: str, environment: dict[str, Any], core: dict[str, Any], s
     except Exception as exc:  # noqa: BLE001
         operating = {"status": "UNAVAILABLE", "reason": f"{type(exc).__name__}: {exc}", "signals": [], "summary": "Operating figures unavailable."}
     info = data.get("info") or {}
-    etf, mapping = sector_etf_for(ticker, info.get("sector"))
+    etf, mapping = sector_etf_for(ticker, info.get("sector"), info.get("industry"))
     company_vs_sector = None
     if etf:
         company_vs_sector = vm.relative_change_from_histories(vm.fetch_history(ticker, "1y"), vm.fetch_history(etf, "1y"), 63)
@@ -953,6 +984,15 @@ def build_card(ticker: str, environment: dict[str, Any], core: dict[str, Any], s
     mark_unfiled_results(card)
     link_macro_axis_to_drivers(card)
     card["conclusion"] = company_conclusion(card)
+    # Owner-approved 2026-12-01: where the money that left a group went, for this company's group (fixed rules, no score).
+    try:
+        import business_groups
+        import rotation
+        grouping = business_groups.group_for(ticker)
+        card["business_group"] = grouping
+        card["rotation"] = rotation.build(store, group=etf, business_group=(grouping or {}).get("group"))
+    except Exception as exc:  # noqa: BLE001
+        card["rotation"], errors["rotation"] = None, f"{type(exc).__name__}: {exc}"
     # AI model plan, phase B: inputs the what-if formula needs, so a model's scenario can be valued later without refetching.
     card["what_if_inputs"] = what_if_inputs(report, ((axes["valuation"].get("detail") or {}).get("fair_value") or {}).get("base"))
     attach_ai(card, today)
@@ -1560,7 +1600,7 @@ def watchlist_drivers(store: SignalStore | None = None, today: dt.date | None = 
             payload = cached
         else:
             archetype, source = _stored_archetype(ticker)
-            etf = sector_etf_for(ticker, None)[0] or (cached or {}).get("sector_etf")   # 18.18: the current mapping first
+            etf = sector_etf_for(ticker, None, stored_industry(ticker))[0] or (cached or {}).get("sector_etf")   # 18.18: the current mapping first
             try:
                 attribution = build_attribution(ticker, archetype or "GENERIC_OPERATING_COMPANY", etf) if archetype else \
                     {"status": "UNAVAILABLE", "reason": "No archetype on record yet; open the company card once."}
