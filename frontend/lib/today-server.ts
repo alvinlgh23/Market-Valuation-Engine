@@ -33,6 +33,7 @@ function holding(ticker: string, card: Json): TodayHolding {
     cardDate: str(card.generated_on),
     agreement: str(conclusion.agreement),
     business: str(conclusion.business),
+    businessLine: str(arr(conclusion.sentences)[0]),
     short: obj(conclusion.short) as TodayHolding["short"],
     valuation: str(obj(axes.valuation).state),
     priceChange3m: num(pick(card, "price_reading", "price_change")),
