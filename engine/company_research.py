@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import logging
 import math
 import os
 import re
@@ -352,6 +353,20 @@ class UniversalCompanyResearchEngine:
             ticker = economics.get("company", {}).get("ticker")
             if ticker:
                 public["company_economics"] = {**economics, "operational_research": build_operational_research(ticker)}
+        # Crypto holdings are rebuilt on every open so the coin price and share price carry today's close.
+        # Failure-safe: the company page never depends on this section.
+        economics = public.get("company_economics")
+        if isinstance(economics, dict):
+            ticker = (economics.get("company") or {}).get("ticker")
+            crypto = None
+            if ticker:
+                try:
+                    from crypto_holdings import collect_crypto_holdings
+                    crypto = collect_crypto_holdings(ticker)
+                except Exception as exc:
+                    logging.getLogger(__name__).warning("crypto holdings omitted for %s: %s", ticker, exc)
+            if crypto:
+                public["company_economics"] = {**economics, "crypto_holdings": crypto}
         return public
 
     @staticmethod
