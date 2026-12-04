@@ -79,3 +79,10 @@ def test_scenario_section_blocks_calls_that_failed_the_gate():
     context = ms.scenario_section(validation, {"hiking": False, "hot": False, "fear": True})
     assert "83% of the time" in context["lesson"] and context["lesson"].endswith("Context, not a forecast.")
     assert ms.scenario_section(None, {})["status"] == "UNAVAILABLE"
+
+
+def test_fomc_outlook_leaves_out_an_expired_contract():
+    # 2026-12-04: November's contract had expired, so it had no price; it must not be sent as null.
+    outlook = ms.fomc_outlook(DEC9, 3.88, {"2026-12": 4.07, "2027-01": 4.17, "2027-02": 4.315})
+    assert outlook["status"] == "AVAILABLE"
+    assert "2026-11" not in outlook["contracts"] and None not in outlook["contracts"].values()

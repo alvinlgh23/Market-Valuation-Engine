@@ -84,7 +84,8 @@ def fomc_outlook(meeting: dt.date | None, rate_now: float | None, implied: dict[
     return {"status": "AVAILABLE", "meeting": meeting.isoformat(), "decision": decision, "direction": direction,
             "probability_move": p_move, "probability_hold": 1 - p_move, "rate_before": before, "rate_after_if_move": before + (STEP if direction == "raise" else -STEP),
             "implied_after": after, "expected_change": after - before, "further_by": following, "further_moves": further,
-            "contracts": {key: implied.get(key) for key in (previous, month, _month(meeting, 1), following)},
+            # An expired or unquoted contract (e.g. last month's once the month is over) is left out, never sent as null.
+            "contracts": {key: implied[key] for key in (previous, month, _month(meeting, 1), following) if implied.get(key) is not None},
             "method": "Fed funds futures for the meeting month (CME FedWatch method)."}
 
 

@@ -26,7 +26,10 @@ export function FedPathPanel() {
   const headline = fomc.decision === "hold"
     ? `Markets expect the Fed to hold rates on ${day(fomc.meeting)}`
     : `Markets are betting on a ${step.toFixed(2)}-point rate ${fomc.decision === "raise" ? "rise" : "cut"} on ${day(fomc.meeting)} (${p >= 95 ? "near-certain" : `${p}% likely`})`;
-  const contracts = Object.entries(fomc.contracts ?? {}).sort(([a], [b]) => a.localeCompare(b));
+  // Skip contracts without a price (an expired month); a null would crash toFixed and pull the scale to 0.
+  const contracts = Object.entries(fomc.contracts ?? {})
+    .filter((entry): entry is [string, number] => typeof entry[1] === "number" && Number.isFinite(entry[1]))
+    .sort(([a], [b]) => a.localeCompare(b));
   const lo = Math.min(fomc.rate_before, ...contracts.map(([, v]) => v)) - 0.1, hi = Math.max(fomc.rate_before, ...contracts.map(([, v]) => v)) + 0.05;
   // further_moves is the share of one more 0.25-point move priced by that month (market_story.py), not basis points.
   // Same reading and threshold as the Market story's sentence (market_story.fomc_sentence).
