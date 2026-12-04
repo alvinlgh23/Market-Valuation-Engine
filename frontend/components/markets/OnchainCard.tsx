@@ -27,15 +27,17 @@ const STATE_NOTE: Partial<Record<OnchainFact["state"], string>> = {
 };
 
 export function OnchainCard({ onchain }: { onchain: Onchain }) {
+  // Facts whose source is not connected yet are left out and named once, instead of a row each.
+  const pending = onchain.facts.filter((fact) => fact.state === "NOT_SET_UP");
+  const facts = onchain.facts.filter((fact) => fact.state !== "NOT_SET_UP");
   return <section className="tdy-card mkt-onchain" aria-label="Crypto: on-chain">
-    <header><h2>Crypto: on-chain</h2><small>Six single measurements, each with its date and source</small></header>
-    <ul>{onchain.facts.map((fact) => {
-      const setup = fact.state === "NOT_SET_UP";
+    <header><h2>Crypto: on-chain</h2><small>Single measurements, each with its date and source</small></header>
+    <ul>{facts.map((fact) => {
       const rangeChip = fact.range_position?.label;
       return <li key={fact.id} className={`mkt-onchain-row ${fact.state.toLowerCase()}`}>
         <span className="mkt-onchain-label">{fact.label}</span>
-        <b>{setup ? "—" : shown(fact)}</b>
-        <p>{setup ? "Needs a Dune key — see deploy/env.example" : fact.sentence}</p>
+        <b>{shown(fact)}</b>
+        <p>{fact.sentence}</p>
         <span className="mkt-onchain-meta">
           {rangeChip ? <i className="mkt-onchain-chip">{rangeChip}</i> : null}
           {STATE_NOTE[fact.state] ? <i className="mkt-onchain-chip warn">{STATE_NOTE[fact.state]}</i> : null}
@@ -44,6 +46,7 @@ export function OnchainCard({ onchain }: { onchain: Onchain }) {
         </span>
       </li>;
     })}</ul>
+    {pending.length ? <p className="mkt-onchain-note">Not connected yet: {pending.map((fact) => fact.label.charAt(0).toLowerCase() + fact.label.slice(1)).join(", ")}.</p> : null}
     <p className="mkt-onchain-note">Single measurements, not a signal. Bitcoin&apos;s own exchange flows are not covered.</p>
   </section>;
 }
