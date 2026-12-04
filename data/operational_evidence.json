@@ -475,6 +475,25 @@
       "verification_status": "DOCUMENTARY_VERIFIED",
       "locator": "Note - Remaining Performance Obligations",
       "limitation": "Verified against verbatim quote in NVIDIA CORP 10-K (2026-02-25) (Note - Remaining Performance Obligations)."
+    },
+    {
+      "id": "MSTR-2026-11-29-BTC-HELD",
+      "issuer": "MSTR",
+      "entity_identifier": "CIK0001050446",
+      "metric": "btc_held",
+      "metric_definition": "Aggregate bitcoin holdings stated by Strategy Inc in the BTC Update table of its weekly Form 8-K (Item 8.01).",
+      "value": 852500,
+      "unit": "BTC",
+      "reporting_period": "As of 2026-11-29",
+      "observation_date": "2026-11-29",
+      "publication_date": "2026-11-30",
+      "source_title": "Strategy Inc Form 8-K filed 2026-11-30",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/1050446/000119312526480940/mstr-20261130.htm",
+      "source_type": "issuer_8k",
+      "extraction_method": "curated_manual_entry",
+      "verification_status": "DOCUMENTARY_VERIFIED",
+      "locator": "Item 8.01, BTC Update table, Aggregate BTC Holdings as of November 29, 2026",
+      "limitation": "Read from the filing text via sec_filings.fetch_filing_text. Units held on the stated date only; not a fair value, and later purchases are not included."
     }
   ]
 }

@@ -13,6 +13,7 @@ import { DownloadReportButton } from "../report/DownloadReportButton";
 import { JudgmentCard } from "./JudgmentCard";
 import { ThesisCheck } from "./ThesisFlow";
 import { OperationalResearch } from "./OperationalResearch";
+import { CryptoHoldings, CRYPTO_VALUATION_NOTE } from "./CryptoHoldings";
 import { BottleneckCandidates, candidateBottlenecks, useLiveValuation, useOperating } from "./StoredProfileReads";
 
 const VIEW_TO_WORKSPACE: Record<string, CompanyWorkspaceKind> = {
@@ -213,8 +214,11 @@ export function CompanyResearchPage({
                     <h3>{liveValuation.loading ? "Loading the live valuation…" : marketRead}</h3>
                     <p>{company.raw.market_expectations_comparison.reason}</p>
                   </>}
+                  {company.raw.crypto_holdings?.treasury_type ? <p className="crypto-valuation-note">{CRYPTO_VALUATION_NOTE}</p> : null}
                 </section>
               </div>
+
+              {company.raw.crypto_holdings ? <CryptoHoldings data={company.raw.crypto_holdings} /> : null}
 
               <OperationalResearch research={company.raw.operational_research} />
             </details>

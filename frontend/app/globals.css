@@ -1529,6 +1529,14 @@ body {
 .snapshot-candidates li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .snapshot-candidates b { color: var(--mi-text); font-size: var(--fs-2); font-weight: 540; }
 .snapshot-candidates small { color: var(--mi-muted); font: 500 var(--fs-1)/1.3 var(--mi-mono); }
+.crypto-holdings { margin-top: 18px; border-left: 1px solid var(--mi-line-strong); border-top: 1px solid var(--mi-line-strong); }
+.crypto-holdings > p { max-width: 760px; margin: 14px 0 0; color: var(--mi-text-2); font-size: var(--fs-1); line-height: 1.5; }
+.crypto-holdings > p b { color: var(--mi-text); font-weight: 540; }
+.crypto-holdings > p small { color: var(--mi-muted); }
+.crypto-holdings > small { display: block; margin-top: 16px; color: var(--mi-muted); font-size: var(--fs-1); }
+.crypto-holdings > p.crypto-stale { border-left: 2px solid var(--mi-amber); padding-left: 10px; color: var(--mi-amber); }
+.crypto-holdings > p.crypto-left-out { color: var(--mi-muted); }
+.snapshot-valuation > p.crypto-valuation-note { margin-top: 12px; border-left: 2px solid var(--mi-amber); padding-left: 10px; color: var(--mi-text-2); }
 .snapshot-valuation > small { display: block; color: var(--mi-muted); font-size: var(--fs-1); line-height: 1.45; }
 
 .research-workspace-layer {
