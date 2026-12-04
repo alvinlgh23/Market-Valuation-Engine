@@ -62,16 +62,19 @@ function EpsLine({ trend }: { trend: Json }) {
 }
 
 // Mock v2 (owner-approved 2026-12-01): the business group read from the company's description, shown so it can be checked.
-const GROUP_STATE: Record<string, string> = { GROUPED: "Grouped by its business description", OVERRIDE: "Corrected by hand", UNCLEAR: "Not grouped: too close to call", NOT_GROUPED: "Not grouped" };
+const GROUP_STATE: Record<string, string> = { GROUPED: "Grouped by its business description", OVERRIDE: "Corrected by hand", UNCLEAR: "Too close to call",
+  NOT_GROUPED: "Not grouped", OUTSIDE_TECH: "Outside tech", NO_DESCRIPTION: "No business description to read", PENDING: "Not grouped yet" };
 function BusinessGroup({ grouping }: { grouping: Json }) {
-  const state = str(grouping.state);
-  if (!state) return null;
+  const raw = str(grouping.state);
+  if (!raw) return null;
+  // Mock v3: "not grouped" says why - outside tech, no description, or waiting for the next grouping run.
+  const state = raw === "NOT_GROUPED" && str(grouping.why) ? String(grouping.why) : raw;
   const ranked = arr(grouping.ranked).map((row) => arr(row));
   const anchors = arr(grouping.anchors).map(String);
   const peers = arr(grouping.peers).map(String);
   return <div className="mv-group">
     <p className="mv-label">What it does: <b>{str(grouping.name) ?? GROUP_STATE[state] ?? state}</b>{str(grouping.etf) && (state === "GROUPED" || state === "OVERRIDE") ? <> · reads against {String(grouping.etf)}</> : null}</p>
-    <p className="mv-small">{GROUP_STATE[state] ?? state}{state === "GROUPED" && num(grouping.similarity) != null ? ` (similarity ${num(grouping.similarity)!.toFixed(3)}, ${num(grouping.gap)!.toFixed(3)} ahead of the next group).` : "."} {str(grouping.reason) ?? ""}</p>
+    <p className="mv-small">{GROUP_STATE[state] ?? state}{state === "GROUPED" && num(grouping.similarity) != null ? ` (similarity ${num(grouping.similarity)!.toFixed(3)}, ${num(grouping.gap)!.toFixed(3)} ahead of the next group).` : "."} {str(grouping.reason) ?? ""}{grouping.added && str(grouping.added_on) ? ` Grouped automatically on ${day(str(grouping.added_on))}.` : ""}</p>
     {ranked.length ? <p className="mv-small">Nearest groups: {ranked.map(([g, v]) => `${String(g)} ${num(v)?.toFixed(3) ?? "—"}`).join(" · ")}</p> : null}
     {peers.length ? <p className="mv-small">Same group: {peers.join(", ")}</p> : null}
     {anchors.length ? <details className="mv-anchors"><summary>Sentences that define the group</summary><ul>{anchors.map((a) => <li key={a}>{a}</li>)}</ul></details> : null}

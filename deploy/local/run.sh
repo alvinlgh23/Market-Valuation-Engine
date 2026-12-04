@@ -40,6 +40,15 @@ if [ ! -f "$APP/state/settings/watchlist.json" ] && [ -f "$APP/state/data/watchl
   cp "$APP/state/data/watchlist.json" "$APP/state/settings/watchlist.json"
 fi
 
+# Mock v3: the Mac-side grouping job reads the same rules and base file as the image being deployed.
+if [ -d "$APP/groups" ]; then
+  cp engine/business_groups.py "$APP/groups/business_groups.py"
+  cp data/business_groups.json "$APP/groups/business_groups.json"
+  cp deploy/local/groups/job.sh "$APP/groups/job.sh"
+else
+  echo "Note: the business-grouping job is not installed (deploy/local/groups/install.sh), so new companies stay 'not grouped yet'."
+fi
+
 echo "Building the image (about 10 minutes the first time, faster after)…"
 docker build -t chainstox:latest .
 

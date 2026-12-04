@@ -19,6 +19,13 @@ VERSION, and the judgment card treats that as a rules change, not a company chan
 Build (offline, needs sentence-transformers; not installed in the container):
     python business_groups.py build            fetch Yahoo descriptions, embed, write the data file
     python business_groups.py show NET         print one company's grouping
+
+New companies (owner-approved 2026-12-01, mock v3): a Mac-side job (deploy/local/groups/) runs `add` every
+three hours. It groups only companies in the watchlist or saved research that have no row yet and writes them
+to ADDED_PATH, which the live app reads next to the image's file. Each added row carries the VERSION it was
+built under; rows from another version are ignored. Adding rows never changes VERSION. A company without a row
+is PENDING ("not grouped yet") and keeps the rule-based benchmark until the next run.
+    python business_groups.py add --state-dir ~/chainstox-local/state [--base FILE] [--added FILE]
 """
 
 from __future__ import annotations
@@ -36,6 +43,9 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_PATH = Path(os.environ.get("CHAINSTOX_BUSINESS_GROUPS", "").strip() or ROOT / "data" / "business_groups.json")
+# In the container /app/state is the owner's mounted settings folder, so the Mac-side job can add rows without a deploy.
+ADDED_PATH = Path(os.environ.get("CHAINSTOX_BUSINESS_GROUPS_ADDED", "").strip() or ROOT / "state" / "business_groups_added.json")
+JOB_EVERY_HOURS = 3
 MODEL = "BAAI/bge-small-en-v1.5"
 REVISION = "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"
 MARGIN = 0.02
@@ -126,17 +136,36 @@ def _ranked(similarities: dict[str, float] | None) -> list[tuple[str, float]]:
 _CACHE: dict[str, Any] = {}
 
 
-def load(path: Path | None = None) -> dict[str, Any] | None:
-    path = path or DATA_PATH
+def _mtime(path: Path) -> float | None:
     try:
-        mtime = path.stat().st_mtime
+        return path.stat().st_mtime
     except OSError:
         return None
-    if _CACHE.get("key") != (str(path), mtime):
-        try:
-            _CACHE.update(key=(str(path), mtime), data=json.loads(path.read_text()))
-        except (OSError, json.JSONDecodeError):
+
+
+def _read(path: Path) -> dict[str, Any] | None:
+    try:
+        return json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def load(path: Path | None = None, added_path: Path | None = None) -> dict[str, Any] | None:
+    """The image's file, plus rows the Mac-side job added under the same VERSION (never replacing a stored row)."""
+    path, added_path = path or DATA_PATH, added_path or ADDED_PATH
+    key = (str(path), _mtime(path), str(added_path), _mtime(added_path))
+    if key[1] is None:
+        return None
+    if _CACHE.get("key") != key:
+        data = _read(path)
+        if data is None:
             return None
+        added = _read(added_path) or {}
+        rows = {ticker: {**row, "added": True} for ticker, row in (added.get("companies") or {}).items()
+                if row.get("version") == data.get("version") and ticker not in (data.get("companies") or {})}
+        if rows:
+            data = {**data, "companies": {**data.get("companies", {}), **rows}, "added_at": added.get("updated_at")}
+        _CACHE.update(key=key, data=data)
     return _CACHE["data"]
 
 
@@ -145,17 +174,27 @@ def stored_version(data: dict[str, Any] | None = None) -> str:
     return (data or {}).get("version") or "none"
 
 
+PENDING_REASON = (f"Waiting for the next grouping run (every {JOB_EVERY_HOURS} hours, not during the daily update). "
+                  "Until then it reads against its sector by the usual rules.")
+
+
 def group_for(ticker: str, data: dict[str, Any] | None = None) -> dict[str, Any] | None:
-    """The stored grouping for one company, with the group's name, benchmark and defining sentences."""
+    """The stored grouping for one company, with the group's name, benchmark and defining sentences. A company with no
+    row is PENDING; None only when no grouping file is installed at all."""
     data = data if data is not None else load()
-    row = ((data or {}).get("companies") or {}).get(ticker.upper())
-    if not row:
+    if data is None:
         return None
+    row = (data.get("companies") or {}).get(ticker.upper())
+    if not row:
+        return {"state": "PENDING", "group": None, "ticker": ticker.upper(), "version": data.get("version"), "reason": PENDING_REASON}
     group = row.get("group")
     meta = (data.get("groups") or {}).get(group or "") or GROUPS.get(group or "") or {}
     groups = data.get("groups") or GROUPS
     ranked = [[(groups.get(key) or {}).get("name", key), value] for key, value in row.get("ranked") or []]
-    return {**row, "ranked": ranked, "ticker": ticker.upper(), "version": data.get("version"), "name": meta.get("name"), "etf": meta.get("etf"),
+    why = None
+    if row.get("state") == "NOT_GROUPED":
+        why = "OUTSIDE_TECH" if row.get("sector") and row.get("sector") not in TECH_SECTORS and ticker.upper() not in TECH_EXTRAS else "NO_DESCRIPTION"
+    return {**row, "ranked": ranked, "why": why, "ticker": ticker.upper(), "version": data.get("version"), "name": meta.get("name"), "etf": meta.get("etf"),
             "anchors": meta.get("anchors"), "peers": [name for name in members(group, data) if name != ticker.upper()] if group else []}
 
 
@@ -163,6 +202,12 @@ def members(group: str | None, data: dict[str, Any] | None = None) -> list[str]:
     data = data if data is not None else load()
     return sorted(ticker for ticker, row in ((data or {}).get("companies") or {}).items()
                   if group and row.get("group") == group and row.get("state") in ("GROUPED", "OVERRIDE"))
+
+
+def missing(tickers: list[str], data: dict[str, Any] | None = None) -> list[str]:
+    data = data if data is not None else load()
+    stored = set(((data or {}).get("companies") or {}))
+    return sorted({ticker.upper() for ticker in tickers} - stored)
 
 
 def group_name(group: str) -> str:
@@ -234,10 +279,63 @@ def write(data: dict[str, Any], path: Path | None = None) -> Path:
     return path
 
 
+# ---- the Mac-side job (mock v3) ---------------------------------------------------------------
+def in_refresh_window(now: dt.datetime) -> bool:
+    """Weekdays 21:45-24:00 UTC: the scheduled daily update (deploy/local/docker-compose.yml, 22:00-23:30 UTC)."""
+    now = now.astimezone(dt.timezone.utc)
+    return now.weekday() < 5 and (now.hour, now.minute) >= (21, 45)
+
+
+def refresh_running(status_text: str | None) -> bool:
+    """True when the app's daily refresh is running, or its status cannot be read (then wait for the next run)."""
+    try:
+        return json.loads(status_text or "").get("state") == "RUNNING"
+    except (ValueError, AttributeError):
+        return True
+
+
+def saved_tickers(state_dir: Path) -> list[str]:
+    """The live watchlist plus every company with saved research on the server."""
+    names: set[str] = set()
+    try:
+        names |= set(json.loads((state_dir / "settings" / "watchlist.json").read_text()).get("tickers", []))
+    except (OSError, json.JSONDecodeError):
+        pass
+    for folder in ("verdicts", "company_economics"):
+        names |= {path.stem for path in (state_dir / "cache" / folder).glob("*.json") if path.stem != "index"}
+    return sorted({name.upper() for name in names if name})
+
+
+def add(tickers: list[str], base_path: Path, added_path: Path, descriptions: dict[str, dict[str, Any]] | None = None, encode=None) -> dict[str, Any]:
+    """Group only the companies with no row yet and store them with the current VERSION. No model is loaded when
+    nothing is missing."""
+    base = _read(base_path)
+    if base is None:
+        return {"state": "FAILED", "error": f"no grouping file at {base_path}"}
+    if base.get("version") != VERSION:
+        return {"state": "SKIPPED", "reason": f"the image's file was built under {base.get('version')}, this job's rules are {VERSION}; deploy first"}
+    previous = _read(added_path) or {}
+    kept = {ticker: row for ticker, row in (previous.get("companies") or {}).items() if row.get("version") == VERSION}
+    todo = missing(tickers, {"companies": {**base.get("companies", {}), **kept}})
+    if not todo:
+        return {"state": "NOTHING_TO_DO", "added": 0}
+    built = build(todo, descriptions, encode)
+    rows = {ticker: {**row, "version": VERSION, "added_on": dt.date.today().isoformat()} for ticker, row in built["companies"].items()}
+    payload = {"version": VERSION, "updated_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+               "note": "Rows added by the Mac-side grouping job; read with data/business_groups.json.", "companies": dict(sorted({**kept, **rows}.items()))}
+    write(payload, added_path)
+    return {"state": "ADDED", "added": len(rows), "tickers": sorted(rows), "states": {ticker: row["state"] for ticker, row in rows.items()}}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="CHAINSTOX business groups (offline build)")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("build")
+    job = sub.add_parser("add", help="the Mac-side job: group companies with no row yet")
+    job.add_argument("--state-dir", type=Path, required=True, help="the live state folder, e.g. ~/chainstox-local/state")
+    job.add_argument("--base", type=Path, default=None, help="the image's grouping file (default: data/business_groups.json)")
+    job.add_argument("--added", type=Path, default=None, help="where to write added rows (default: <state-dir>/settings/business_groups_added.json)")
+    job.add_argument("--status-command", default="", help="prints the app's daily_refresh --status JSON; skip while it says RUNNING")
     show = sub.add_parser("show")
     show.add_argument("ticker")
     args = parser.parse_args(argv)
@@ -249,6 +347,23 @@ def main(argv: list[str] | None = None) -> int:
             states[row["state"]] = states.get(row["state"], 0) + 1
         print(f"wrote {path} ({data['version']}): {states}")
         return 0
+    if args.command == "add":
+        now = dt.datetime.now(dt.timezone.utc)
+        if in_refresh_window(now):
+            print(f"{now.isoformat(timespec='seconds')} skipped: daily update window")
+            return 0
+        if args.status_command:
+            import subprocess
+            try:
+                status = subprocess.run(args.status_command, shell=True, capture_output=True, text=True, timeout=60).stdout
+            except subprocess.TimeoutExpired:
+                status = None
+            if refresh_running(status):
+                print(f"{now.isoformat(timespec='seconds')} skipped: the daily refresh is running (or its status could not be read)")
+                return 0
+        result = add(saved_tickers(args.state_dir), args.base or DATA_PATH, args.added or args.state_dir / "settings" / "business_groups_added.json")
+        print(f"{now.isoformat(timespec='seconds')} {json.dumps(result)}")
+        return 0 if result["state"] != "FAILED" else 1
     print(json.dumps(group_for(args.ticker), indent=2))
     return 0
 
