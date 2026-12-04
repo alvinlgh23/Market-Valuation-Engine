@@ -11,3 +11,6 @@ os.environ["CHAINSTOX_DERIVE_MARKET_INPUTS"] = "0"
 os.environ["CHAINSTOX_FETCH_SEC_FILINGS"] = "0"
 # Tests must never read a developer's real `.env` API key unless explicitly passed.
 os.environ["CHAINSTOX_IGNORE_DOTENV"] = "1"
+# Tests must never fetch live company facts or coin prices for the crypto section; tests that
+# exercise it call the pure builder or inject inputs.
+os.environ["CHAINSTOX_CRYPTO_HOLDINGS"] = "0"
