@@ -43,7 +43,7 @@ export function CryptoHoldings({ data }: { data: Holdings }) {
       ? <p>Worth <b>{usd(data.crypto_value.value)}</b> at {Object.entries(data.coin_price).map(([asset, q], i) => <span key={asset}>{i ? ", " : ""}{asset} {price(q.value)} ({day(q.as_of)} close)</span>)}</p>
       : <p>Value not shown: no coin price was available ({data.missing.filter((m) => m.endsWith("price")).join(", ")}).</p>) : null}
 
-    {data.market_cap && data.price_to_crypto != null
+    {small ? null : data.market_cap && data.price_to_crypto != null
       ? <p>Market cap <b>{usd(data.market_cap.value)}</b> ({day(data.market_cap.as_of)} price × {data.shares?.basis ?? "shares"}, {day(data.shares?.as_of)}) = <b>{times(data.price_to_crypto)}</b> the crypto alone</p>
       : <p>Market cap not available, so the comparison with crypto is not shown.</p>}
 

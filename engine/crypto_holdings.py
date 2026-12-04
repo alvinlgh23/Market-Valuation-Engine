@@ -40,7 +40,8 @@ DEBT_NONCURRENT_CONCEPTS = ("LongTermDebtAndFinanceLeaseObligationsNoncurrent", 
 PREFERRED_CONCEPTS = ("TemporaryEquityLiquidationPreference", "PreferredStockLiquidationPreferenceValue")
 PREFERRED_SHARES_CONCEPT = "PreferredStockSharesOutstanding"
 SHARE_CONCEPTS = ("CommonStockSharesOutstanding",)
-WEIGHTED_SHARE_CONCEPTS = ("WeightedAverageNumberOfDilutedSharesOutstanding", "WeightedAverageNumberOfSharesOutstandingBasic")
+# Basic first: diluted counts convertible notes as shares, and those notes are already subtracted as debt.
+WEIGHTED_SHARE_CONCEPTS = ("WeightedAverageNumberOfSharesOutstandingBasic", "WeightedAverageNumberOfDilutedSharesOutstanding")
 BALANCE_FORMS = ("10-K", "10-Q")
 ASSET_BY_METRIC = {"btc_held": "BTC", "eth_held": "ETH"}
 COIN_SYMBOLS = {"BTC": "BTC-USD", "ETH": "ETH-USD"}
@@ -224,16 +225,18 @@ def _preferred(facts: dict, balance_date: str | None) -> dict | None:
 def _shares(facts: dict) -> dict | None:
     row = _latest_across(facts, SHARE_CONCEPTS, "shares")
     basis = "shares outstanding"
-    if row is None:
+    for concept in WEIGHTED_SHARE_CONCEPTS if row is None else ():
         weighted = [
-            r for concept in WEIGHTED_SHARE_CONCEPTS for r in _rows(facts, concept, "shares", instant=False)
+            r for r in _rows(facts, concept, "shares", instant=False)
             if r.get("form") in BALANCE_FORMS and r.get("start")
         ]
         if weighted:
             latest_end = max(str(r["end"]) for r in weighted)
             # Several periods end on the same date (quarter, year to date); the latest start is the shortest, newest period.
             row = max((r for r in weighted if str(r["end"]) == latest_end), key=lambda r: (str(r["start"]), str(r.get("filed", ""))))
-            basis = f"weighted-average diluted shares for {row['start']} to {row['end']}"
+            kind = "basic" if "Basic" in concept else "diluted"
+            basis = f"weighted-average {kind} shares for {row['start']} to {row['end']}"
+            break
     if row is None:
         return None
     return _fact(float(row["val"]), row["end"], _source_label(row), _filing_url(facts, row), concept=row["concept"], basis=basis)

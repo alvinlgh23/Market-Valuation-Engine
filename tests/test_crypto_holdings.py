@@ -147,7 +147,17 @@ def test_weighted_average_shares_prefer_the_newest_short_period():
     f["facts"]["us-gaap"]["WeightedAverageNumberOfDilutedSharesOutstanding"] = {"units": {"shares": [
         row("2026-09-30", 362, start="2026-01-01"), row("2026-09-30", 428, start="2026-07-01")]}}
     shares = ch._shares(f)
-    assert shares["value"] == 428 and "weighted-average" in shares["basis"]
+    assert shares["value"] == 428 and "weighted-average diluted" in shares["basis"]
+
+
+def test_basic_shares_win_over_diluted():
+    # Diluted counts convertible notes as shares; the notes are already subtracted as debt.
+    f = facts(units=[row("2026-09-30", 1)])
+    g = f["facts"]["us-gaap"]
+    g["WeightedAverageNumberOfDilutedSharesOutstanding"] = {"units": {"shares": [row("2026-09-30", 428, start="2026-07-01")]}}
+    g["WeightedAverageNumberOfSharesOutstandingBasic"] = {"units": {"shares": [row("2026-09-30", 400, start="2026-07-01")]}}
+    shares = ch._shares(f)
+    assert shares["value"] == 400 and "weighted-average basic" in shares["basis"]
 
 
 def test_wording_has_no_scores_or_recommendations():
