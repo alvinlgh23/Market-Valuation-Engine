@@ -52,6 +52,21 @@ signal / UNDERVALUED / FAIR, `final_score`, `valuation_score`, "VERY ATTRACTIVE"
    (`engine/data_sources/market_history.py`), with the close date.
 5. **Share price:** the same price the company page already uses.
 
+### Concepts found in live SEC companyfacts (inspected 2026-12-04)
+
+| Issuer | Holdings | Cash / debt / preferred / shares |
+|---|---|---|
+| MSTR | `us-gaap:CryptoAssetNumberOfUnits`, unit `Bitcoin` (847,666 at 2026-09-30, 10-Q filed 2026-11-02). Also `CryptoAssetFairValue` (USD), `CryptoAssetCost` (USD). | cash `CashAndCashEquivalentsAtCarryingValue`; debt `LongTermDebt` (= `LongTermDebtCurrent` + `LongTermDebtNoncurrent`); preferred `TemporaryEquityLiquidationPreference` (the preferred sits in temporary equity; `PreferredStockSharesOutstanding` is 0); shares: no outstanding-shares concept, only weighted-average diluted (`WeightedAverageNumberOfDilutedSharesOutstanding`). |
+| MARA | No unit-count concept. `CryptoAssetFairValue` (USD, 2,843,785,000 at 2026-09-30), `CryptoAssetFairValueCurrent/Noncurrent`, `CryptoAssetCost`. | cash `CashAndCashEquivalentsAtCarryingValue`; debt `LongTermDebt`; `PreferredStockSharesOutstanding` = 0; shares `CommonStockSharesOutstanding`. |
+| COIN | No unit-count concept. `CryptoAssetFairValue` (USD, 2,224,811,000 at 2026-09-30), `CryptoAssetFairValueRestricted`. (`srt:SafeguardingAssetPlatformOperatorCryptoAsset` is customer custody, not used.) | cash `CashAndCashEquivalentsAtCarryingValue`; debt `LongTermDebt`; no preferred fact dated 2026-09-30 (so "preferred: not found"); shares `CommonStockSharesOutstanding`. |
+
+Decision: where no unit count exists (MARA, COIN) the automatic path does not produce a coin count. Instead the section shows the
+filing's own dollar fair value of crypto assets ("Crypto assets held, fair value as reported", dated to the period end), with no coin
+price line. Nothing is estimated. A preferred figure is only used when it carries the same period end as the cash figure.
+
+**Curated MSTR entry added:** `MSTR-2026-11-29-BTC-HELD`, 852,500 BTC as of 2026-11-29, read from the BTC Update table of the
+Strategy Inc Form 8-K filed 2026-11-30 (accession 0001193125-26-480940) through `sec_filings.fetch_filing_text`.
+
 ## Engine
 
 - New `engine/crypto_holdings.py`: `build_crypto_holdings(ticker, facts, evidence, prices, share_price) -> dict | None`.
@@ -74,12 +89,14 @@ signal / UNDERVALUED / FAIR, `final_score`, `valuation_score`, "VERY ATTRACTIVE"
 
 ## Checklist
 
-- [ ] Inspect live companyfacts for MSTR, MARA, COIN; write the concept names found into this doc.
-- [ ] `engine/crypto_holdings.py` + collector; unit tests in `tests/test_crypto_holdings.py` with fixtures:
+- [x] Inspect live companyfacts for MSTR, MARA, COIN; write the concept names found into this doc.
+- [x] `engine/crypto_holdings.py` + collector; unit tests in `tests/test_crypto_holdings.py` with fixtures:
       treasury company, operating company with small holdings, no holdings, stale holdings, missing preferred,
       curated 8-K newer than XBRL.
-- [ ] Optional: one verified MSTR curated entry (only if read from the filing).
-- [ ] Hook into `company_research.py`, failure-safe.
-- [ ] `CryptoHoldings.tsx` + Valuation Read line + types.
-- [ ] `pytest` green; `npm run build -- --webpack` green; existing frontend tests green.
+- [x] Optional: one verified MSTR curated entry (only if read from the filing).
+- [x] Hook into `company_research.py`, failure-safe.
+- [x] `CryptoHoldings.tsx` + Valuation Read line + types.
+- [x] `pytest` green; `npm run build -- --webpack` green; existing frontend tests green.
 - [ ] Run it for MSTR, COIN and NVDA (no section) locally and paste the payload excerpts in the PR description.
+
+Note: 5 `test_macro_world.py` tests and 9 `test_macro_experience.py` tests fail in this worktree (`No module named 'src'`, the nested Compass project); they do not touch this feature. The browser smoke `smoke:companies` needs a running server and was not run.
