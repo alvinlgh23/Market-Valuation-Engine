@@ -6,6 +6,7 @@ import { loadTodayHoldings } from "../../lib/today-client";
 import { RotationPlane } from "./RotationPlane";
 import { sectorSentence, type SectorResearchObject } from "../../lib/market-research";
 import { RotationReading, type Rotation } from "./RotationReading";
+import { OnchainCard, type Onchain } from "./OnchainCard";
 
 // Checklist 19.2: Markets opens on the whole market - the 11 GICS sectors against the S&P 500 - with
 // no sector preselected. Theme and asset ETFs (semiconductors, uranium, gold...) sit below as a second tier.
@@ -28,7 +29,7 @@ function tone(value: number | null | undefined) {
   if (value < -0.03) return "down-strong"; return "down";
 }
 
-export function MarketsOverview({ sectorList, asOf, rotation }: { sectorList: SectorResearchObject[]; asOf?: string | null; rotation?: Rotation | null }) {
+export function MarketsOverview({ sectorList, asOf, rotation, onchain }: { sectorList: SectorResearchObject[]; asOf?: string | null; rotation?: Rotation | null; onchain?: Onchain | null }) {
   const [horizon, setHorizon] = useState<Horizon>("rel1m");
   const [view, setView] = useState<"heat" | "map">("heat");
   const [held, setHeld] = useState<Record<string, string[]>>({});
@@ -70,5 +71,6 @@ export function MarketsOverview({ sectorList, asOf, rotation }: { sectorList: Se
         <em className={(item[horizon] ?? 0) >= 0 ? "up" : "down"}>{pts(item[horizon])}</em>
       </Link></li>)}</ul>
     </section>
+    {onchain ? <OnchainCard onchain={onchain} /> : null}
   </div>;
 }

@@ -129,6 +129,8 @@ export type ResearchSystem = {
   sector_flow?: Record<string, import("./market-research").SectorFlowRow>;
   /** Where the money went (engine/rotation.py, owner-approved 2026-12-01). */
   rotation?: import("../components/markets/RotationReading").Rotation | null;
+  /** Crypto on-chain facts (engine/onchain.py, owner-approved 2026-12-04). */
+  onchain?: import("../components/markets/OnchainCard").Onchain | null;
   modules: {
     inflation: EngineResult<{ metrics: Record<string, InflationMetric>; available: number; total: number; states: Record<string, string>; near_term: string; medium_term: string; horizon_reason: string; fed_sensitivity: string; common_month: string; latest_source: string; validation: Record<string, unknown>; provisional: boolean }>;
     core_market: EngineResult<Record<string, unknown>>;

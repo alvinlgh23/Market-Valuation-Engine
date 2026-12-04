@@ -71,6 +71,8 @@ def test_refresh_market_backs_up_once_a_day_and_keeps_the_last_valid_snapshot(tm
     monkeypatch.setattr(rs, "refresh_sector_flow", lambda: {"state": "COMPLETED", "written": 34, "last": "2026-11-26"})
     import rotation
     monkeypatch.setattr(rotation, "refresh_baskets", lambda: {"state": "COMPLETED", "written": 14, "last": "2026-11-26"})
+    import onchain
+    monkeypatch.setattr(onchain, "refresh", lambda *a, **k: {"dune": {"state": "NOT_SET_UP"}, "llama": {"state": "OK", "series": [1]}, "gecko": {"state": "FAILED", "error": "offline"}})
     monkeypatch.setattr(rs, "build_core_market", lambda: {"sectors": []})        # provider returned no sector rows
     result = rs.refresh_market(TODAY, backup_dir=tmp_path / "backups")
     assert result["state"] == "STALE" and result["as_of"] == "2026-11-23"           # last valid snapshot kept
@@ -79,6 +81,7 @@ def test_refresh_market_backs_up_once_a_day_and_keeps_the_last_valid_snapshot(tm
     result = rs.refresh_market(TODAY, backup_dir=tmp_path / "backups")
     assert result["state"] == "LIVE" and result["as_of"] == "2026-11-26"
     assert result["sector_flow"] == {"state": "COMPLETED", "written": 34, "last": "2026-11-26"}   # 2026-12-01: breadth follows prices
+    assert result["onchain"] == {"dune": {"state": "NOT_SET_UP"}, "llama": {"state": "OK"}, "gecko": {"state": "FAILED", "error": "offline"}}   # 2026-12-04, no series in the summary
     backup = json.loads((tmp_path / "backups" / "research-core-market-2026-11-26.json").read_text())
     assert backup["sectors"][0]["as_of"] == "2026-11-23"                            # the day's backup is not overwritten
 
