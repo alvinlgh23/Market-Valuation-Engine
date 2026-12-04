@@ -92,6 +92,17 @@ export const COLUMNS: Column[] = [
   },
 ];
 
+/** Compare table layout (owner-approved 2026-12-04): the same columns under four headed groups. Pair view keeps COLUMNS order. */
+export const COLUMN_GROUPS: Array<{ label: string; keys: string[] }> = [
+  { label: "Price", keys: ["price", "ps"] },
+  { label: "Business", keys: ["sales"] },
+  { label: "Expectations", keys: ["eps"] },
+  { label: "Market", keys: ["move", "macro", "sector", "ma200"] },
+];
+export function groupedColumns(): Array<{ label: string; columns: Column[] }> {
+  return COLUMN_GROUPS.map((g) => ({ label: g.label, columns: g.keys.map((k) => COLUMNS.find((c) => c.key === k)!) }));
+}
+
 /** Sort holdings by a column; missing values always go last, whichever direction. */
 export function sortHoldings(holdings: TodayHolding[], key: string, direction: 1 | -1): TodayHolding[] {
   const column = COLUMNS.find((c) => c.key === key);

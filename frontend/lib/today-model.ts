@@ -10,6 +10,8 @@ export type TodayHolding = {
   cardDate: string | null;
   agreement: string | null;
   business: string | null;
+  /** The card's first conclusion sentence, e.g. "The business is getting better: sales +17% from a year earlier, …". */
+  businessLine: string | null;
   short: { business?: string | null; price?: string | null; value?: string | null } | null;
   valuation: string | null;
   priceChange3m: number | null;
