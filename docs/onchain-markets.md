@@ -93,14 +93,14 @@ layer (Compass already covers macro). No combined crypto score of any kind.
 
 ## Checklist
 
-- [ ] `engine/sql/onchain_daily.sql` with header comments.
-- [ ] `engine/onchain.py` refresh + build; never logs the key; one Dune execution per UTC day at most.
-- [ ] `tests/test_onchain.py` with fixtures: normal rows, NULL days, schema mismatch, stale, no key,
+- [x] `engine/sql/onchain_daily.sql` with header comments.
+- [x] `engine/onchain.py` refresh + build; never logs the key; one Dune execution per UTC day at most.
+- [x] `tests/test_onchain.py` with fixtures: normal rows, NULL days, schema mismatch, stale, no key,
       DefiLlama/CoinGecko down, dominance history under 90 days, wording has no buy/sell/score/signal words.
       Tests never hit the network.
-- [ ] Hook into `refresh_market` and the system payload, failure-safe.
-- [ ] Markets card + types.
-- [ ] `deploy/env.example` entries.
-- [ ] `pytest` (new + existing) and `npm run build -- --webpack` green.
-- [ ] Run the free sources live once (no key needed) and paste the build() excerpt in the report. Do not use any
+- [x] Hook into `refresh_market` and the system payload, failure-safe.
+- [x] Markets card + types.
+- [x] `deploy/env.example` entries.
+- [x] `pytest` (new + existing) and `npm run build -- --webpack` green.
+- [x] Run the free sources live once (no key needed) and paste the build() excerpt in the report. Do not use any
       Dune key; leave the Dune facts as NOT_SET_UP locally.
