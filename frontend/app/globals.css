@@ -4098,3 +4098,21 @@ html, body, .rail-shell, .rail-shell .research-app-main, .app-rail, .rail-shell 
   .tdy-filing-meta { grid-auto-flow: column; justify-content: start; align-items: baseline; gap: 10px; }
   .tdy-three-month > summary small { display: block; margin: 4px 0 0; }
 }
+
+/* Crypto: on-chain card on Markets (2026-12-04): single dated facts; existing colours only */
+.mkt-onchain { margin-top: 18px; }
+.mkt-onchain ul { margin: 0; padding: 0; list-style: none; }
+.mkt-onchain-row { display: grid; grid-template-columns: minmax(0, 1.1fr) 92px minmax(0, 2fr) minmax(0, 1.3fr); gap: 4px 14px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--research-line); font-size: 13px; }
+.mkt-onchain-row:first-child { border-top: 0; }
+.mkt-onchain-row b { font: 500 14px var(--font-mono); text-align: right; }
+.mkt-onchain-row p { margin: 0; color: var(--research-muted); }
+.mkt-onchain-label { color: var(--research-text); }
+.mkt-onchain-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; justify-content: flex-end; color: var(--research-faint); font-size: 12px; }
+.mkt-onchain-meta small { font: 12px var(--font-mono); }
+.mkt-onchain-meta a { color: var(--research-faint); text-decoration: underline; text-underline-offset: 2px; }
+.mkt-onchain-chip { padding: 1px 8px; border: 1px solid var(--research-line-strong); border-radius: 999px; color: var(--research-muted); font-style: normal; font-size: 11.5px; }
+.mkt-onchain-chip.warn { border-color: var(--research-caution); color: var(--research-caution); }
+.mkt-onchain-row.stale p { color: var(--research-caution); }
+.mkt-onchain-row.not_set_up b, .mkt-onchain-row.not_set_up p { color: var(--research-faint); }
+.mkt-onchain-note { margin: 12px 0 0; color: var(--research-faint); font-size: 12px; }
+@media (max-width: 760px) { .mkt-onchain-row { grid-template-columns: minmax(0, 1fr) auto; } .mkt-onchain-row p, .mkt-onchain-meta { grid-column: 1 / -1; justify-content: flex-start; } }
