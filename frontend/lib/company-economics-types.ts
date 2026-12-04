@@ -184,6 +184,45 @@ export interface RawCompanyEconomics {
   evidence_registry?: Record<string, Record<string, unknown>>;
   classification_version?: string;
   operational_research?: OperationalResearch;
+  crypto_holdings?: CryptoHoldings;
+}
+
+export interface CryptoFact {
+  value: number | null;
+  as_of: string | null;
+  source: string | null;
+  source_url: string | null;
+  basis?: string;
+  concept?: string;
+  left_out?: string[];
+}
+
+export interface CryptoHoldings {
+  ticker: string;
+  as_of_date: string;
+  holdings: Array<{
+    asset: string; units: number; as_of: string; published: string | null; source_title: string | null; source_url: string | null;
+    verification_status: string | null; extraction_method: string | null; origin: "sec_xbrl" | "curated";
+  }>;
+  holdings_basis: "units" | "reported_fair_value";
+  holdings_newest_as_of: string | null;
+  holdings_age_days: number | null;
+  coin_price: Record<string, CryptoFact>;
+  crypto_value: CryptoFact | null;
+  market_cap: CryptoFact | null;
+  shares: (CryptoFact & { basis: string }) | null;
+  crypto_to_market_cap: number | null;
+  cash: CryptoFact | null;
+  debt: CryptoFact | null;
+  preferred: CryptoFact | null;
+  net_crypto_value: CryptoFact | null;
+  price_to_crypto: number | null;
+  price_to_net_crypto: number | null;
+  per_share: { crypto: number | null; net_crypto: number | null; price: number | null; as_of: string | null; shares_as_of: string | null };
+  treasury_type: boolean;
+  stale: boolean;
+  not_counted: string[];
+  missing: string[];
 }
 
 export interface OperationalResearch {
