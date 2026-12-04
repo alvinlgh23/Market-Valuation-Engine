@@ -123,9 +123,15 @@ def refresh_market(today: date | None = None, backup_dir: Path | None = None) ->
         baskets = rotation.refresh_baskets()
     except Exception as exc:  # noqa: BLE001 - never blocks the market refresh
         baskets = {"state": "FAILED", "error": f"{type(exc).__name__}: {exc}"}
+    try:   # crypto on-chain facts (owner-approved 2026-12-04); a failed source keeps its last good data
+        import onchain
+        chain = onchain.refresh()
+        chain = {name: {k: v for k, v in (chain.get(name) or {}).items() if k in ("state", "error")} for name in ("dune", "llama", "gecko")}
+    except Exception as exc:  # noqa: BLE001 - never blocks the market refresh
+        chain = {"state": "FAILED", "error": f"{type(exc).__name__}: {exc}"}
     return {"state": result["state"], "error": result["error"], "sector_rows": len(payload.get("sectors") or []),
             "as_of": dates[-1] if dates else None, "korea_call_rate": korea_rate, "sector_flow": flow,
-            "baskets": baskets}
+            "baskets": baskets, "onchain": chain}
 
 
 def isolated_rotation() -> dict[str, Any] | None:
@@ -133,6 +139,15 @@ def isolated_rotation() -> dict[str, Any] | None:
     try:
         import rotation
         return rotation.build()
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def isolated_onchain() -> dict[str, Any] | None:
+    """Crypto on-chain facts (owner-approved 2026-12-04); reads the cache only, never the network."""
+    try:
+        import onchain
+        return onchain.build(onchain.load_cache())
     except Exception:  # noqa: BLE001
         return None
 
@@ -730,6 +745,7 @@ def build_research_system(refresh: bool = False) -> dict[str, Any]:
         "environment": environment,
         "sector_flow": all_sector_flow(),
         "rotation": isolated_rotation(),
+        "onchain": isolated_onchain(),
         "modules": {
             "inflation": inflation_result,
             "core_market": core_result,
