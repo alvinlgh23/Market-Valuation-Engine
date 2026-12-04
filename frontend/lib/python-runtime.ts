@@ -35,7 +35,9 @@ export function createPythonRuntime(run: Executor = execute as Executor) {
     // Checklists 15-17: the market story runs only as `market_story.py --json`.
     const storyCall = script === "market_story.py" && action === "--json" && args.length === 3;
     // P20 item 6: the daily background refresh can only be started or asked for its status.
-    const refreshCall = script === "daily_refresh.py" && (action === "--status" || action === "--start") && args.length === 3;
+    // `--start --scheduled` is the cron after the US close (it repeats a refresh an earlier start made the same day).
+    const refreshCall = script === "daily_refresh.py" && (((action === "--status" || action === "--start") && args.length === 3)
+      || (action === "--start" && args[3] === "--scheduled" && args.length === 4));
     if (args[0] !== "-B" || !(allowed.includes(action) || verdictCall || storyCall || refreshCall)) throw new PythonRuntimeError("UNSUPPORTED_ACTION", "Unsupported research action.");
     const executable = process.env.CHAINSTOX_PYTHON_EXECUTABLE?.trim() || "python3";
     if (!checked.has(executable)) checked.set(executable, call(executable, ["--version"], 10_000).then(({ stdout, stderr }) => {
