@@ -5,10 +5,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { loadCompanyCard } from "../../lib/company-card";
 import { refreshLine, useDailyRefresh } from "../../lib/daily-refresh";
 import { resetWatchlistLoaders, type SummaryRow } from "../../lib/watchlist-summary";
-import { axisTone, shortState } from "../../lib/judgment-tone.mjs";
 import { CompareTable } from "./CompareTable";
-import { GapBar, gapMode, type GapInput } from "../ui/GapBar";
-import { resetTodayHoldings } from "../../lib/today-client";
+import { GapBar, gapMode } from "../ui/GapBar";
+import { loadTodayHoldings, resetTodayHoldings } from "../../lib/today-client";
+import type { TodayHolding, TodayPayload } from "../../lib/today-model";
+import { BOARD_GROUPS, businessFacts, changedThisWeek, digestLine, groupBoard, priceAsk, rowFlag, type BoardKey } from "../../lib/watchlist-board";
 import { factorBreakdown, type Attribution, type PriceReading } from "./PriceDrivers";
 
 type Drivers = { ticker: string; reading: PriceReading; attribution: Attribution & { recent_move?: { latest_price?: number | null; since_window_end?: { stock_change: number; from: string; to: string } | null } | null }; archetype_source: string | null };
@@ -16,7 +17,6 @@ type WeightTier = "core" | "standard" | "watch";
 type WatchlistMode = "overview" | "matrix";
 
 const CURRENCIES = ["USD", "EUR", "GBP", "JPY", "CHF", "CNY", "HKD", "SGD", "AUD", "CAD", "KRW", "INR", "TWD"];
-const KIND_ORDER = ["fundamentals", "company", "watch", "noise", "unknown"];
 
 function savedCurrency() { try { return window.localStorage.getItem("chainstox.homeCurrency") || "USD"; } catch { return "USD"; } }
 function savedWeights(): Record<string, WeightTier> {
@@ -32,157 +32,26 @@ function fmtMoney(val: number | null | undefined, currency = "USD") {
   return `${sym}${val >= 100 ? Math.round(val).toLocaleString("en-US") : val.toFixed(2)}`;
 }
 
-function needsAttention(row: SummaryRow, drv: Drivers | undefined): boolean {
-  const hasChange = row.changed.some((c) => c.origin === "COMPANY");
-  if (hasChange) return true;
-  const kind = drv?.reading?.kind;
-  if (kind === "fundamentals" || kind === "company") return true;
-  const fundTone = row.axes.fundamentals ? axisTone("fundamentals", row.axes.fundamentals) : "unknown";
-  const estTone = row.axes.expectations ? axisTone("expectations", row.axes.expectations) : "unknown";
-  return fundTone === "against" || estTone === "against";
-}
+const usdMove = (usd: number | undefined) => (usd == null ? "—" : `${usd >= 0 ? "+" : "−"}${Math.abs(usd * 100).toFixed(1)}%`);
 
-// The estimates part comes from the row's own estimates reading, never a fixed phrase (walkthrough 2026-11-26).
-function estimatesWord(expectations: string | undefined): string {
-  if (!expectations) return "estimates unavailable";
-  if (expectations.startsWith("Estimates rising")) return "analysts raising estimates";
-  if (expectations.startsWith("Estimates falling")) return "analysts cutting estimates";
-  if (expectations.includes("unavailable")) return "estimates unavailable";
-  return "estimates steady";
-}
-
-function plainDriverTag(drv: Drivers | undefined, expectations?: string): { text: string; tone: "calm" | "watch" | "company" | "fundamentals" } {
+/** The one tag for what drove the 3-month move: the engine's own short wording, never a second vocabulary. */
+function driverTag(drv: Drivers | undefined): { text: string; tone: "calm" | "watch" | "company" | "fundamentals" } {
   if (!drv?.reading) return { text: "Checking price drivers…", tone: "calm" };
   const kind = drv.reading.kind;
-  const direction = /\bdrop\b/.test(drv.reading.label) ? "drop" : "rise";
-  if (kind === "fundamentals") return { text: `Stock-specific ${direction} · ${estimatesWord(expectations)}`, tone: "fundamentals" };
-  if (kind === "company") return { text: `Stock-specific ${direction} · ${estimatesWord(expectations)}`, tone: "company" };
-  // The engine's own short tag (price_attribution.price_reading), so every surface says the same thing as the company
-  // page. "Mostly market" was wrong for a moderate company move (NVDA 2026-12-01: company −21.6% of −30.7%).
-  if (kind === "watch") return { text: drv.reading.short ?? `Some company ${direction}`, tone: "watch" };
-  if (kind === "noise") return { text: drv.reading.short ?? "Normal range", tone: "calm" };
-  return { text: "Driver history pending", tone: "calm" };
-}
-
-function buildTakeaway(row: SummaryRow): { headline: string; pills: Array<{ text: string; tone: "good" | "warn" | "bad" | "neutral" }> } {
-  const fund = row.axes.fundamentals;
-  const est = row.axes.expectations;
-  const crowd = row.axes.crowding;
-  const flow = row.axes.flow;
-  const fundTone = fund ? axisTone("fundamentals", fund) : "unknown";
-  const estTone = est ? axisTone("expectations", est) : "unknown";
-
-  const fundPart = !fund
-    ? "Filings not yet read"
-    : fundTone === "supportive"
-      ? "Quarterly filings improving"
-      : fundTone === "against"
-        ? "Quarterly filings weakening"
-        : "Quarterly filings steady";
-
-  const estPart = !est
-    ? "consensus unavailable"
-    : estTone === "supportive"
-      ? "analyst estimates rising"
-      : estTone === "against"
-        ? "analyst estimates cut"
-        : "estimates steady";
-
-  const pills: Array<{ text: string; tone: "good" | "warn" | "bad" | "neutral" }> = [];
-  const changes = row.changed.filter((c) => c.origin === "COMPANY");
-  if (changes.length > 0) {
-    pills.push({ text: `Changed: ${changes.map((c) => c.axis).join(", ")}`, tone: "warn" });
-  }
-  if (row.operating_constraint) {
-    const shortOp = row.operating_constraint.split(":")[0];
-    pills.push({ text: `${shortOp} > sales`, tone: "warn" });
-  }
-  if (crowd && axisTone("crowding", crowd) === "against" && pills.length < 2) {
-    pills.push({ text: "Crowded positioning", tone: "warn" });
-  } else if (flow && axisTone("flow", flow) === "supportive" && pills.length < 2) {
-    pills.push({ text: "Sector inflow", tone: "good" });
-  }
-
-  return { headline: `${fundPart} · ${estPart}`, pills: pills.slice(0, 2) };
-}
-
-function growthPct(value: number) {
-  const rounded = Math.round(value * 100);
-  return rounded === 0 ? "0%" : `${rounded > 0 ? "+" : "−"}${Math.abs(rounded)}%`;
-}
-
-/** Gap-bar input from the watchlist summary row (the card's valuation detail). */
-function gapOf(row: SummaryRow): GapInput {
-  const det = row.valuation_detail;
-  return { implied: det?.implied_growth ?? null, refLow: det?.reference_low ?? null, refHigh: det?.reference_high ?? null,
-    impliedRoe: det?.implied_roe ?? null, latestRoe: det?.latest_roe ?? null,
-    priceToMax: row.price_to_max_case ?? det?.price_to_max_case ?? null, valuationState: row.axes.valuation ?? null };
-}
-
-function PriceVsValueCell({ row, livePrice, hydrating }: { row: SummaryRow; livePrice: number | null; hydrating: boolean }) {
-  const det = row.valuation_detail;
-  const price = det?.price ?? row.latest_price ?? livePrice;
-  const bull = det?.bull ?? null;
-  const currency = det?.currency ?? "USD";
-  const valAxis = row.axes.valuation ?? "";
-  const stretch = row.price_to_max_case ?? det?.price_to_max_case ?? (price && bull && bull > 0 && price > bull ? price / bull : null);
-
-  if (price == null && hydrating) {
-    return <div className="wl-val-box"><strong className="wl-price-num">Syncing…</strong><small className="wl-val-sub">Reading filings &amp; DCF</small></div>;
-  }
-
-  // Owner 2026-11-26: no "±X% vs base" target-price gap. Show what the card reads: the growth the price
-  // assumes against what the business has shown (analysts' and past growth, both faded to year 5).
-  const implied = det?.implied_growth ?? null;
-  const low = det?.reference_low ?? null;
-  const high = det?.reference_high ?? null;
-  if (implied != null && low != null && high != null && price != null) {
-    const tone = valAxis.startsWith("Price implies more") ? "rich" : valAxis.startsWith("Price implies less") ? "cheap" : "fair";
-    const reference = Math.round(low * 100) === Math.round(high * 100) ? growthPct(low) : `${growthPct(low)} to ${growthPct(high)}`;
-    return (
-      <div className="wl-val-box" title={`${valAxis}. Prices in ${growthPct(implied)}/yr; business shows ${reference}/yr (five-year sales growth, analysts' and past growth faded to year 5).`}>
-        <div className="wl-val-top">
-          <strong className="wl-price-num">{fmtMoney(price, currency)}</strong>
-          <span className={`wl-val-delta ${tone}`}>{growthPct(implied)} vs {reference}</span>
-        </div>
-        <GapBar gap={gapOf(row)} compact label={false} />
-      </div>
-    );
-  }
-
-  const fallbackNote = det?.implied_roe != null && det?.latest_roe != null
-    ? `Implied ROE ${(det.implied_roe * 100).toFixed(1)}% · earns ${(det.latest_roe * 100).toFixed(1)}%`
-    : valAxis.toLowerCase().includes("withheld")
-      ? "Specialized / DCF withheld"
-      : stretch != null && stretch > 1
-        ? `${stretch.toFixed(1)}× the model's best case`
-        : hydrating
-          ? "Calculating fair value…"
-          : shortState(valAxis) !== "—"
-            ? shortState(valAxis)
-            : "DCF pending";
-
-  const gap = gapOf(row);
-  return (
-    <div className="wl-val-box" title={fallbackNote}>
-      <div className="wl-val-top">
-        <strong className="wl-price-num">{fmtMoney(price, currency)}</strong>
-        {gapMode(gap) === "roe" ? <span className="wl-val-delta">{fallbackNote.replace("Implied ROE ", "ROE ")}</span> : null}
-      </div>
-      {gapMode(gap) === "none" ? <small className="wl-val-sub">{fallbackNote}</small> : <GapBar gap={gap} compact label={false} />}
-    </div>
-  );
+  const text = drv.reading.short ?? drv.reading.label;
+  return { text, tone: kind === "fundamentals" ? "fundamentals" : kind === "company" ? "company" : kind === "watch" ? "watch" : "calm" };
 }
 
 export function WatchlistTable() {
   const [rows, setRows] = useState<SummaryRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [drivers, setDrivers] = useState<Record<string, Drivers> | null>(null);
-  const [driversError, setDriversError] = useState<string | null>(null);
   const [hydrating, setHydrating] = useState<Record<string, boolean>>({});
   const [weights, setWeights] = useState<Record<string, WeightTier>>(() => (typeof window === "undefined" ? {} : savedWeights()));
   const [mode, setMode] = useState<WatchlistMode>("overview");
+  const router = useRouter();
   const [compareKey, setCompareKey] = useState(0);
+  const [today, setToday] = useState<TodayPayload | null | undefined>(undefined);
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
 
   const fetchSummaryAndDrivers = useCallback(() => {
@@ -194,10 +63,16 @@ export function WatchlistTable() {
       .catch(() => {});
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    loadTodayHoldings().then((data) => { if (active) setToday(data); });
+    return () => { active = false; };
+  }, [compareKey]);
+
   const hydrateTicker = useCallback((ticker: string) => {
     setHydrating((prev) => ({ ...prev, [ticker]: true }));
     return loadCompanyCard(ticker)
-      .then(() => { fetchSummaryAndDrivers(); })
+      .then(() => { fetchSummaryAndDrivers(); resetTodayHoldings(); setCompareKey((k) => k + 1); })
       .finally(() => { setHydrating((prev) => { const copy = { ...prev }; delete copy[ticker]; return copy; }); });
   }, [fetchSummaryAndDrivers]);
 
@@ -271,8 +146,8 @@ export function WatchlistTable() {
   useEffect(() => {
     let active = true;
     fetch("/api/research?action=watchlist-drivers", { cache: "no-store" })
-      .then(async (response) => { const body = await response.json(); if (!active) return; if (Array.isArray(body.rows)) setDrivers(Object.fromEntries((body.rows as Drivers[]).map((row) => [row.ticker, row]))); else setDriversError(body.error || "unavailable"); })
-      .catch((failure) => { if (active) setDriversError(String(failure)); });
+      .then(async (response) => { const body = await response.json(); if (!active) return; if (Array.isArray(body.rows)) setDrivers(Object.fromEntries((body.rows as Drivers[]).map((row) => [row.ticker, row]))); })
+      .catch(() => {});
     return () => { active = false; };
   }, []);
 
@@ -284,36 +159,34 @@ export function WatchlistTable() {
     return () => { active = false; };
   }, []);
 
-  const grouped = useMemo(() => {
-    if (!rows) return { focus: [] as SummaryRow[], steady: [] as SummaryRow[] };
-    const sortFn = (a: SummaryRow, b: SummaryRow) => {
-      const sa = weights[a.ticker] === "core" ? 0 : 1;
-      const sb = weights[b.ticker] === "core" ? 0 : 1;
-      if (sa !== sb) return sa - sb;
-      if (drivers) {
-        return KIND_ORDER.indexOf(drivers[a.ticker]?.reading.kind ?? "unknown") - KIND_ORDER.indexOf(drivers[b.ticker]?.reading.kind ?? "unknown");
-      }
-      return a.ticker.localeCompare(b.ticker);
-    };
-    const focus = rows.filter((r) => needsAttention(r, drivers?.[r.ticker])).sort(sortFn);
-    const steady = rows.filter((r) => !needsAttention(r, drivers?.[r.ticker])).sort(sortFn);
-    return { focus, steady };
-  }, [rows, drivers, weights]);
+  const holdingsByTicker = useMemo(() => new Map((today?.holdings ?? []).map((h) => [h.ticker, h])), [today]);
+  const board = useMemo(() => {
+    if (!rows || !today) return null;
+    return groupBoard(today.holdings, rows.map((r) => r.ticker), (t) => weights[t] === "core");
+  }, [rows, today, weights]);
 
   if (error) return <p className="watchlist-note">Watchlist unavailable: {error}</p>;
   if (!rows) return <p className="watchlist-note">Loading the watchlist…</p>;
 
   const hydratingCount = Object.keys(hydrating).length;
 
+  const todayDate = new Date().toISOString().slice(0, 10);
+
   const renderOverviewRow = (row: SummaryRow) => {
     const starred = weights[row.ticker] === "core";
     const isHydrating = Boolean(hydrating[row.ticker]) || (refreshing && !row.valuation_detail);
+    const h: TodayHolding | undefined = holdingsByTicker.get(row.ticker);
     const drv = drivers?.[row.ticker];
     const move3m = drv?.attribution?.windows?.["3M"]?.price_change;
     const recentBridge = drv?.attribution?.recent_move?.since_window_end;
-    const livePrice = drv?.attribution?.recent_move?.latest_price ?? null;
-    const driverBadge = plainDriverTag(drv, row.axes.expectations);
-    const takeaway = buildTakeaway(row);
+    const price = row.valuation_detail?.price ?? row.latest_price ?? drv?.attribution?.recent_move?.latest_price ?? null;
+    const currency = row.valuation_detail?.currency ?? "USD";
+    const tag = driverTag(drv);
+    const facts = h ? businessFacts(h.businessLine) : null;
+    const ask = h?.compare ? priceAsk(h.compare) : null;
+    const gap = h?.compare ? { ...h.compare, valuationState: h.compare.states.valuation } : null;
+    const flag = h ? rowFlag(h, todayDate) : null;
+    const changed = h ? changedThisWeek(h, todayDate) : false;
 
     return (
       <Link href={`/company/${row.ticker}`} className={`wl-clean-row${starred ? " is-starred" : ""}`} key={row.ticker}>
@@ -327,35 +200,42 @@ export function WatchlistTable() {
           >
             {starred ? "★" : "☆"}
           </button>
-          <div className="wl-company-id">
-            <b>{row.ticker}</b>
-            <span>{row.name || row.ticker}</span>
+          <div className="wl-company-text">
+            <div className="wl-company-id">
+              <b>{row.ticker}</b>
+              <span>{row.name || row.ticker}</span>
+            </div>
+            <strong className="wl-price-num">{price == null && isHydrating ? "Syncing…" : fmtMoney(price, currency)}</strong>
+            {changed ? (
+              <button type="button" className="wl-changed" onClick={(event) => { event.preventDefault(); event.stopPropagation(); router.push("/"); }}>
+                <i aria-hidden="true" />Changed this week → Today
+              </button>
+            ) : null}
           </div>
         </div>
 
-        <div className="wl-col-price">
-          <PriceVsValueCell row={row} livePrice={livePrice} hydrating={isHydrating} />
+        <div className="wl-col-business">
+          {h && facts ? <p title={h.businessLine ?? undefined}>{facts}</p> : <p className="wl-nocard">{isHydrating ? "Reading filings…" : "No stored reading yet"}</p>}
+          {flag ? (
+            <p className={`wl-flag ${flag.kind}`} title={flag.title}>{flag.kind === "ai" ? <><b>AI · from the filing</b> {flag.text}</> : flag.text}</p>
+          ) : null}
+        </div>
+
+        <div className="wl-ask">
+          {ask ? <p>{ask.text}</p> : <p className="wl-nocard">—</p>}
+          {gap && (gapMode(gap) === "growth" || gapMode(gap) === "roe") ? <GapBar gap={gap} compact label={false} /> : null}
         </div>
 
         <div className="wl-col-driver" title={drv ? factorBreakdown(drv.attribution) : undefined}>
           <div className="wl-driver-top">
-            <strong className={move3m == null ? "" : move3m >= 0 ? "up" : "down"}>{homeMove(move3m)}</strong>
+            <strong className={move3m == null ? "" : move3m >= 0 ? "up" : "down"}>{usdMove(move3m)}</strong>
             {recentBridge && Math.abs(recentBridge.stock_change) >= 0.03 ? (
               <small className={recentBridge.stock_change >= 0 ? "up" : "down"}>
                 {recentBridge.stock_change >= 0 ? "+" : "−"}{Math.abs(recentBridge.stock_change * 100).toFixed(1)}% since Fri
               </small>
             ) : <small>3M total</small>}
           </div>
-          <span className={`wl-noise-pill tone-${driverBadge.tone}`}>{driverBadge.text}</span>
-        </div>
-
-        <div className="wl-col-takeaway">
-          <p>{takeaway.headline}</p>
-          {takeaway.pills.length ? (
-            <div className="wl-takeaway-pills">
-              {takeaway.pills.map((pill) => <span key={pill.text} className={`wl-tpill pill-${pill.tone}`}>{pill.text}</span>)}
-            </div>
-          ) : null}
+          <span className={`wl-noise-pill tone-${tag.tone}`}>{tag.text}</span>
         </div>
 
         <div className="wl-col-actions">
@@ -373,14 +253,18 @@ export function WatchlistTable() {
     );
   };
 
+  const rowByTicker = new Map(rows.map((r) => [r.ticker, r]));
+  const counts: Record<BoardKey, number> = board
+    ? { BETTER: board.BETTER.length, MIXED: board.MIXED.length, WORSE: board.WORSE.length, UNKNOWN: board.UNKNOWN.length }
+    : { BETTER: 0, MIXED: 0, WORSE: 0, UNKNOWN: 0 };
+
   return (
     <section className="watchlist-grid wl-redesigned" aria-label="Watchlist">
       <header className="wl-top-bar">
         <div className="wl-title-group">
           <h1 className="display-h">Watchlist</h1>
           <p className="wl-digest">
-            {rows.length} {rows.length === 1 ? "company" : "companies"}
-            {drivers ? ` · ${grouped.focus.length} need a closer look · ${grouped.steady.length} with no company-specific change` : driversError ? ` · drivers unavailable` : " · checking price drivers…"}
+            {board ? digestLine(rows.length, counts) : today === null ? `${rows.length} ${rows.length === 1 ? "company" : "companies"} · stored cards unavailable` : `${rows.length} ${rows.length === 1 ? "company" : "companies"} · reading the stored cards…`}
             {hydratingCount > 0 ? <span className="wl-sync-inline"> · building {hydratingCount} {hydratingCount === 1 ? "card" : "cards"}…</span> : null}
           </p>
           {refreshNote ? <p className={`data-refresh tone-${refreshNote.tone}`} role="status"><i aria-hidden="true" />{refreshNote.text}</p> : null}
@@ -392,11 +276,6 @@ export function WatchlistTable() {
             <button type="button" role="tab" aria-selected={mode === "overview"} className={mode === "overview" ? "active" : ""} onClick={() => setMode("overview")}>Overview</button>
             <button type="button" role="tab" aria-selected={mode === "matrix"} className={mode === "matrix" ? "active" : ""} onClick={() => setMode("matrix")}>Compare</button>
           </div>
-          <label className="wl-currency-compact" title="Display 3-month returns in your home currency">
-            <select aria-label="Display currency" value={currency} onChange={(event) => chooseCurrency(event.target.value)}>
-              {CURRENCIES.map((code) => <option key={code} value={code}>{code}</option>)}
-            </select>
-          </label>
         </div>
       </header>
 
@@ -411,43 +290,40 @@ export function WatchlistTable() {
           </div>
         </div>
       ) : mode === "overview" ? (
-        <div className="wl-sections">
-          <div className="wl-clean-head" aria-hidden="true">
-            <span>Company</span>
-            <span>What the price assumes</span>
-            <span>3M Move &amp; Cause</span>
-            <span>Fundamentals &amp; Expectations</span>
-            <span />
+        board ? (
+          <div className="wl-sections">
+            <div className="wl-clean-head" aria-hidden="true">
+              <span>Company</span>
+              <span>Business</span>
+              <span>What the price asks</span>
+              <span>Price, 3 months</span>
+              <span />
+            </div>
+            {BOARD_GROUPS.map((group) => board[group.key].length ? (
+              <section className="wl-group" aria-label={group.label} key={group.key}>
+                <header className="wl-group-head">
+                  <span className={`wl-group-dot ${group.key}`} />
+                  <h2>{group.label}</h2>
+                  <small>{board[group.key].length}</small>
+                </header>
+                <div className="wl-group-list">
+                  {board[group.key].map((t) => rowByTicker.get(t)).filter((r): r is SummaryRow => !!r).map(renderOverviewRow)}
+                </div>
+              </section>
+            ) : null)}
           </div>
-
-          {grouped.focus.length > 0 ? (
-            <section className="wl-group wl-group-focus" aria-label="Needs a closer look">
-              <header className="wl-group-head">
-                <span className="wl-group-dot focus" />
-                <h2>Needs a closer look</h2>
-                <small>{grouped.focus.length} — stock-specific move, estimate cuts, or recent reading change</small>
-              </header>
-              <div className="wl-group-list">
-                {grouped.focus.map(renderOverviewRow)}
-              </div>
-            </section>
-          ) : null}
-
-          {grouped.steady.length > 0 ? (
-            <section className="wl-group wl-group-steady" aria-label="Steady fundamentals">
-              <header className="wl-group-head">
-                <span className="wl-group-dot steady" />
-                <h2>No company-specific change</h2>
-                <small>{grouped.steady.length} — filings and analyst estimates unchanged; each row shows what drove its price</small>
-              </header>
-              <div className="wl-group-list">
-                {grouped.steady.map(renderOverviewRow)}
-              </div>
-            </section>
-          ) : null}
-        </div>
+        ) : <p className="watchlist-note">{today === null ? "The stored cards are unavailable right now." : "Reading the stored cards…"}</p>
       ) : (
-        <CompareTable reloadKey={compareKey} core={weights} />
+        <>
+          <div className="cmp-toolbar">
+            <label className="wl-currency-compact" title="Show 3-month returns in your home currency">
+              <select aria-label="Display currency" value={currency} onChange={(event) => chooseCurrency(event.target.value)}>
+                {CURRENCIES.map((code) => <option key={code} value={code}>{code}</option>)}
+              </select>
+            </label>
+          </div>
+          <CompareTable reloadKey={compareKey} core={weights} moveText={currency === "USD" ? undefined : homeMove} />
+        </>
       )}
     </section>
   );
