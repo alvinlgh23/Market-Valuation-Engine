@@ -25,3 +25,12 @@ frontend/tsconfig.tsbuildinfo
 CHAINSTOX_WHITEPAPER*
 tests
 deploy
+
+# Side projects kept in this folder but not part of the app (2026-12-04). Automation holds a Gmail OAuth token.
+# Each one joins the image only through a reviewed adapter, never wholesale.
+Automation
+Crypto_Treasury_Company
+On-chain-analysis
+**/.tokens
+**/*token.json
+**/.idea

@@ -28,6 +28,8 @@ rsync -az --delete --stats -e "$RSH" \
   --exclude '/.cache/' --exclude '/.claude/' --exclude '/data/history/' --exclude '/data/watchlist.json' --exclude '/ml/' --exclude '/models/' \
   --exclude '/frontend/node_modules/' --exclude '/frontend/.next/' --exclude '/frontend/artifacts/' --exclude '/frontend/tsconfig.tsbuildinfo' \
   --exclude '*.docx' --exclude 'CHAINSTOX_WHITEPAPER*' \
+  --exclude '/Automation/' --exclude '/Crypto_Treasury_Company/' --exclude '/On-chain-analysis/' \
+  --exclude '.tokens/' --exclude '*token.json' --exclude 'node_modules/' --exclude '.idea/' \
   ./ "$TARGET:~/chainstox/src/" | grep -E "Number of regular files transferred|Total transferred file size" || true
 
 echo "2/4 Building the image on the server (first time about 15 minutes)…"
