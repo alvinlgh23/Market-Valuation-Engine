@@ -69,12 +69,12 @@ Page content, cards, charts, the command palette's contents, any engine/data/API
 
 ## Checklist
 
-- [ ] Top bar component (sticky, scroll blur, logo + 4 links + search pill + state dot), rail and brand bar removed.
-- [ ] Mobile menu under 768px (menu button, full-screen list, Esc, scroll lock).
-- [ ] Context sidebar removed; content column 1320px centred.
-- [ ] Shared `.tab-row`; company and valuation tab rows restyled; valuation back link kept.
-- [ ] `MarketsTabs` on all market/macro pages; redundant back links removed.
-- [ ] Dead CSS removed; `npm run test:style-audit` still passes (no new colours/sizes/radii).
-- [ ] All `test:*` scripts, `tsc --noEmit` and `npm run build -- --webpack` green.
-- [ ] Every link the sidebar had still reachable in ≤1 click from its page; ⌘K and `/` still open search.
-- [ ] One commit per checklist item.
+- [x] Top bar component (sticky, scroll blur, logo + 4 links + search pill + state dot), rail and brand bar removed.
+- [x] Mobile menu under 768px (menu button, full-screen list, Esc, scroll lock).
+- [x] Context sidebar removed; content column 1320px centred.
+- [x] Shared `.tab-row`; company and valuation tab rows restyled; valuation back link kept.
+- [x] `MarketsTabs` on all market/macro pages; redundant back links removed.
+- [x] Dead CSS removed; `npm run test:style-audit` still passes (no new colours/sizes/radii).
+- [x] All `test:*` scripts, `tsc --noEmit` and `npm run build -- --webpack` green.
+- [x] Every link the sidebar had still reachable in ≤1 click from its page; ⌘K and `/` still open search.
+- [x] One commit per checklist item.

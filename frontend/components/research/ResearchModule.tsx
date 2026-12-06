@@ -1,7 +1,6 @@
 "use client";
 import { StatusBadge } from "./StatusBadge";
 
-import Link from "next/link";
 import { useState } from "react";
 import { ChartUnavailable, DivergingBarChart } from "../charts/AnalyticalCharts";
 import type { InflationMetric, ResearchSystem } from "../../lib/research-system-types";
