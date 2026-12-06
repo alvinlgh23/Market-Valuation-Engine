@@ -48,14 +48,18 @@ function HoldingsStrip({ holdings, movers, core, read, loading }: { holdings: To
       <span className="tdy-strip-label">{loading || !holdings.length ? "Reading your holdings…" : label ? `Last session (${label})` : "Last session"}</span>
       <Link href="/macro" className="tdy-band-link">Full market story →</Link>
     </div>
-    {holdings.length ? <div className="tdy-chips">
-      {day?.spy != null ? <span className="tdy-chip tdy-chip-spy"><b>S&amp;P</b><span className={day.spy < 0 ? "down" : "up"}>{signed(day.spy, 1)}</span></span> : null}
-      {holdings.map((h) => <Link key={h.ticker} href={`/company/${h.ticker}`} className={`tdy-chip${movers.has(h.ticker) ? " unusual" : ""}`}
-        title={movers.has(h.ticker) ? `${h.ticker}: an unusual move for this stock (see the feed)` : h.name ?? h.ticker}>
-        <b>{core.has(h.ticker) ? "★ " : ""}{h.ticker}</b>
-        {h.day?.stock != null ? <span className={h.day.stock < 0 ? "down" : "up"}>{signed(h.day.stock, 1)}</span> : <span className="tdy-chip-none">—</span>}
-      </Link>)}
-    </div> : null}
+    {holdings.length ? <p className="tdy-line">
+      {(() => {
+        const parts: ReactNode[] = [];
+        if (day?.spy != null) parts.push(<span key="spy" className="tdy-line-item"><span className="tdy-line-tk">S&amp;P</span> <span className={day.spy < 0 ? "down" : "up"}>{signed(day.spy, 1)}</span></span>);
+        for (const h of holdings) {
+          parts.push(<span key={h.ticker} className="tdy-line-item"><Link href={`/company/${h.ticker}`} className={`tdy-line-tk${movers.has(h.ticker) ? " unusual" : ""}`}
+            title={movers.has(h.ticker) ? `${h.ticker}: an unusual move for this stock (see the feed)` : h.name ?? h.ticker}>{core.has(h.ticker) ? "★ " : ""}{h.ticker}</Link>
+            {h.day?.stock != null ? <> <span className={h.day.stock < 0 ? "down" : "up"}>{signed(h.day.stock, 1)}</span></> : null}</span>);
+        }
+        return parts.flatMap((part, i) => (i ? [<span key={`dot-${i}`} className="tdy-line-sep" aria-hidden="true"> · </span>, part] : [part]));
+      })()}
+    </p> : null}
   </section>;
 }
 
@@ -72,23 +76,30 @@ function FeedRow({ item }: { item: FeedItem }) {
   const rule = KIND_RULES[item.kind as keyof typeof KIND_RULES];
   const aiRule = ai ? `Checked AI filing review${ai.model ? ` (${ai.model})` : ""}: the quote is matched word for word against the company's ${ai.form ?? "filing"}. Not counted in any reading.` : null;
   return <li className={`tdy-feed-item kind-${item.kind}${item.isNew ? " is-new" : ""}`}>
-    <span className="tdy-feed-date">{shortDay(item.date)}{item.isNew ? <em className="tdy-new">New</em> : null}</span>
+    <span className="tdy-feed-date"><small className="tdy-kind">{KIND_LABEL[item.kind as keyof typeof KIND_LABEL]}</small>{shortDay(item.date)}</span>
     <div className="tdy-feed-body">
-      <p className="tdy-feed-head"><small>{KIND_LABEL[item.kind as keyof typeof KIND_LABEL]}</small>{ai ? <em className="tdy-ai-tag">AI note</em> : null} <b><Headline item={item} /></b></p>
+      <p className="tdy-feed-head">{ai ? <em className="tdy-ai-tag">AI note</em> : null} <b><Headline item={item} /></b></p>
       <p className="tdy-feed-why">{item.why} <Criteria criteria={ai ? { rule: aiRule!, now: ai.quote ? `“${ai.quote.slice(0, 320)}${ai.quote.length > 320 ? "…" : ""}”` : null } : { rule }}><small className="tdy-rule">Why this line?</small></Criteria></p>
       {item.detail ? <details className="tdy-more-detail"><summary>{item.kind === "market-flips" ? "Which holdings" : "What would change the reading"}</summary><p className="tdy-feed-detail">{item.detail}</p></details> : null}
     </div>
   </li>;
 }
 
+function FeedList({ items }: { items: FeedItem[] }) {
+  const firstNew = items.findIndex((i) => i.isNew);
+  return <ol className="tdy-feed">{items.flatMap((i, at) => at === firstNew
+    ? [<li key="since" className="tdy-since" role="separator"><span>Since your last look</span></li>, <FeedRow key={i.id} item={i} />]
+    : [<FeedRow key={i.id} item={i} />])}</ol>;
+}
+
 function Feed({ items, quietLine }: { items: FeedItem[]; quietLine: string | null }) {
   return <section className="tdy-feed-wrap" aria-label="Since your last look">
-    <header className="tdy-section-head"><h2>Since your last look</h2><small className="tdy-faint">Dated facts from the stored cards, last 7 days</small></header>
+    <header className="tdy-section-head"><h2>This week</h2><small className="tdy-faint">Dated facts from the stored cards, last 7 days</small></header>
     {quietLine ? <p className="tdy-calm">{quietLine}</p> : null}
     {!items.length ? (quietLine ? null : <p className="tdy-empty">Nothing in the last 7 days.</p>)
       : quietLine
-        ? <details className="tdy-earlier"><summary>Earlier this week ({items.length})</summary><ol className="tdy-feed">{items.map((i) => <FeedRow key={i.id} item={i} />)}</ol></details>
-        : <ol className="tdy-feed">{items.map((i) => <FeedRow key={i.id} item={i} />)}</ol>}
+        ? <details className="tdy-earlier"><summary>Earlier this week ({items.length})</summary><FeedList items={items} /></details>
+        : <FeedList items={items} />}
   </section>;
 }
 
@@ -251,7 +262,7 @@ export function TodayView({ system, status }: { system: ResearchSystem; status?:
     </div> : null}
 
     <HoldingsStrip holdings={holdings} movers={movers} core={core} read={read} loading={loading || !today} />
-    {feed ? <Feed items={feed.items} quietLine={feed.quietLine} /> : <section className="tdy-feed-wrap"><header className="tdy-section-head"><h2>Since your last look</h2></header><p className="tdy-empty">Reading your holdings…</p></section>}
+    {feed ? <Feed items={feed.items} quietLine={feed.quietLine} /> : <section className="tdy-feed-wrap"><header className="tdy-section-head"><h2>This week</h2></header><p className="tdy-empty">Reading your holdings…</p></section>}
     <Filings holdings={holdings} core={core} />
     <Timeline events={events} holdings={holdings} trackCheck={today?.trackCheck ?? null} today={todayIso} />
     <details className="tdy-three-month">

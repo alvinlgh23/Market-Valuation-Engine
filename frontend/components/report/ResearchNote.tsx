@@ -1,3 +1,4 @@
+import "./research-note.css";
 import { financialModel } from "../../lib/financial-model";
 import { arr, big, money, num, obj, pct, pick, str, type PriceChart, type ReportData } from "../../lib/report-data";
 import { AnnualTable, BalanceTable, SegmentTable, annualSource, balanceSource, segmentSource } from "./FinancialTables";

@@ -143,7 +143,10 @@ export function CompanyResearchPage({
         </div>
         <header className="snapshot-identity">
           <div><span>{company.ticker}</span><h1>{company.name}</h1></div>
-          <div className="snapshot-system-meta"><span>Data as of {String(company.asOf).slice(0, 10)}</span><span title={company.raw.validation.status}>Checks: {displayStatus(company.raw.validation.status)}</span></div>
+          <details className="snapshot-system-meta data-details">
+            <summary>Data details</summary>
+            <dl><div><dt>Data as of</dt><dd>{String(company.asOf).slice(0, 10)}</dd></div><div title={company.raw.validation.status}><dt>Checks</dt><dd>{displayStatus(company.raw.validation.status)}</dd></div></dl>
+          </details>
         </header>
 
         <nav className="company-deeper company-mode-tabs" aria-label="Deeper research">
