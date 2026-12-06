@@ -392,7 +392,6 @@ export function ValuationResearchPage({ report, view = "overview", dataState = "
         <div>
           <div className="valuation-crumb-row">
             <Link className="markets-back-link" href={`/company/${report.company.ticker}`}>← {report.company.ticker} company page</Link>
-            <span>VALUATION / {report.company.ticker}{from ? ` · FROM ${from.toUpperCase()}` : ""}</span>
           </div>
           <h1>{report.company.name}</h1>
           <p title={report.selected_method}>Cash-flow model, checked against cash-flow yield and trading multiples</p>
