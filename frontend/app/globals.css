@@ -3277,7 +3277,11 @@ html, body, .rail-shell, .rail-shell .research-app-main, .app-rail, .rail-shell 
 .jc-hero { display: grid; gap: 16px; padding: 30px 32px 28px; margin-bottom: 16px; background: linear-gradient(180deg, var(--surface-2) 0%, var(--research-surface-raised) 60%); }
 .jc-hero .tone-opposed, .jc-hero .tdy-agree { justify-self: start; }
 .jc-hero-head { max-width: 24ch; }
-.jc-hero-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 32px; align-items: end; margin-top: 6px; }
+/* The figures keep their natural width (three 40px numbers never squeeze into half the card); the gap bar takes the
+   rest and drops below them when there is not room for both. */
+.jc-hero-body { display: flex; flex-wrap: wrap; gap: 24px 48px; align-items: end; margin-top: 6px; }
+.jc-hero-body > .jc-hero-nums { flex: 0 0 auto; }
+.jc-hero-body > .gapbar { flex: 1 1 260px; min-width: 240px; }
 .jc-hero-nums { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; column-gap: 40px; row-gap: 12px; }
 .jc-hero-nums div { display: grid; gap: 4px; min-width: 0; }
 .jc-hero-nums small { color: var(--research-faint); font-size: var(--fs-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -3995,10 +3999,16 @@ a.tdy-line-tk:hover { color: var(--fg); }
 .tdy-since { display: flex; align-items: center; gap: 12px; list-style: none; margin: 4px 0 0; color: var(--fg-3); font-size: var(--fs-1); }
 .tdy-since::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .tdy-since + .tdy-feed-item { border-top: 0; }
-.tdy-feed-item .tdy-rule, .tdy-feed-item .tdy-more-detail:not([open]) > summary { opacity: 0; transition: opacity .12s; }
-.tdy-feed-item:hover .tdy-rule, .tdy-feed-item:focus-within .tdy-rule,
+/* Row actions appear on hover/focus. The whole .crit wrapper fades (its trigger carries a dashed underline), and a
+   closed "Which holdings" fold drops its top rule so a quiet row shows no leftover lines. */
+.tdy-feed-item .tdy-feed-why .crit, .tdy-feed-item .tdy-more-detail:not([open]) > summary { opacity: 0; transition: opacity .12s; }
+.tdy-feed-item .tdy-more-detail:not([open]) { border-top-color: transparent; padding-top: 4px; }
+.tdy-feed-item:hover .tdy-feed-why .crit, .tdy-feed-item:focus-within .tdy-feed-why .crit,
 .tdy-feed-item:hover .tdy-more-detail > summary, .tdy-feed-item:focus-within .tdy-more-detail > summary { opacity: 1; }
-@media (hover: none) { .tdy-feed-item .tdy-rule, .tdy-feed-item .tdy-more-detail:not([open]) > summary { opacity: 1; } }
+@media (hover: none) {
+  .tdy-feed-item .tdy-feed-why .crit, .tdy-feed-item .tdy-more-detail:not([open]) > summary { opacity: 1; }
+  .tdy-feed-item .tdy-more-detail:not([open]) { border-top-color: var(--line); padding-top: 10px; }
+}
 /* chips are text: only a warning keeps colour (docs/ui-unify.md, "Everywhere") */
 .tdy-dot.tone-opposed, .tdy-dot.tone-leans { color: var(--warn); }
 .tdy-legend i { display: none; }
