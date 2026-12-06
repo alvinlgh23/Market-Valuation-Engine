@@ -1,5 +1,6 @@
 import { PageDataStatus } from "../../../components/research/DataStatus";
 import { notFound, redirect } from "next/navigation";
+import { MarketsTabs } from "../../../components/markets/MarketsTabs";
 import { ResearchShell } from "../../../components/research/ResearchShell";
 import { InflationView } from "../../../components/macro/InflationView";
 import type { ResearchSystem } from "../../../lib/research-system-types";
@@ -24,5 +25,5 @@ export default async function MacroSectionPage({ params }: { params: Promise<{ s
   if (section !== "inflation") notFound();
   const [response, evidence] = await Promise.all([loadResearchSystem(), loadMacroEvidence()]);
   const system = response.data as unknown as ResearchSystem;
-  return <ResearchShell active="macro" dataState={researchShellState(response, "inflation")}><PageDataStatus system={system} meta={response.meta} /><InflationView system={system} breakeven={evidence.breakeven10y} /></ResearchShell>;
+  return <ResearchShell active="macro" dataState={researchShellState(response, "inflation")}><MarketsTabs /><PageDataStatus system={system} meta={response.meta} /><InflationView system={system} breakeven={evidence.breakeven10y} /></ResearchShell>;
 }

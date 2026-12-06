@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { MarketsTabs } from "../../../components/markets/MarketsTabs";
 import { ResearchShell } from "../../../components/research/ResearchShell";
 import { MarketsRuntime } from "../../../components/research/MarketsRuntime";
 import type { ResearchSystem } from "../../../lib/research-system-types";
@@ -12,5 +13,5 @@ export default async function MarketsSectionPage({ params }: { params: Promise<{
   if (!SECTIONS.includes(section)) notFound();
   const response = await loadResearchSystem();
   const system = response.data as unknown as ResearchSystem;
-  return <ResearchShell active="markets" dataState={researchShellState(response)}><MarketsRuntime section={section === "sectors" ? "rotation" : section} initial={system} initialMeta={response.meta} /></ResearchShell>;
+  return <ResearchShell active="markets" dataState={researchShellState(response)}><MarketsTabs /><MarketsRuntime section={section === "sectors" ? "rotation" : section} initial={system} initialMeta={response.meta} /></ResearchShell>;
 }

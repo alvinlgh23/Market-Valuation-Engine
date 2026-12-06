@@ -69,7 +69,7 @@ function ValueBadge({ value }: { value?: string }) {
 function ViewNav({ ticker, view, fixture }: { ticker: string; view: ValuationView; fixture: boolean }) {
   const params = useSearchParams();
   const views: Array<[ValuationView, string]> = [["overview", "Overview"], ["reverse-dcf", "What the price assumes"], ["economics-model", "Business vs model"], ["dcf", "Cash-flow model"], ["assumptions", "Assumptions"], ["sensitivity", "What-if table"], ["validation", "Checks"], ["evidence", "Evidence"], ["report", "Full report"]];
-  return <nav className="valuation-view-nav" aria-label="Valuation views">{views.map(([key, label]) => { const query = new URLSearchParams(params.toString()); query.set("view", key); query.delete("refresh"); if (fixture) query.set("fixture", "1"); return <Link className={view === key ? "active" : ""} href={`/valuation/${ticker}?${query}`} key={key}>{label}</Link>; })}</nav>;
+  return <nav className="tab-row" aria-label="Valuation views">{views.map(([key, label]) => { const query = new URLSearchParams(params.toString()); query.set("view", key); query.delete("refresh"); if (fixture) query.set("fixture", "1"); return <Link className={view === key ? "tab active" : "tab"} href={`/valuation/${ticker}?${query}`} key={key}>{label}</Link>; })}</nav>;
 }
 
 
@@ -391,7 +391,7 @@ export function ValuationResearchPage({ report, view = "overview", dataState = "
       <header className="valuation-object-header">
         <div>
           <div className="valuation-crumb-row">
-            <Link className="valuation-back" href={`/company/${report.company.ticker}`}>← {report.company.ticker} company page</Link>
+            <Link className="markets-back-link" href={`/company/${report.company.ticker}`}>← {report.company.ticker} company page</Link>
             <span>VALUATION / {report.company.ticker}{from ? ` · FROM ${from.toUpperCase()}` : ""}</span>
           </div>
           <h1>{report.company.name}</h1>

@@ -149,13 +149,13 @@ export function CompanyResearchPage({
           </details>
         </header>
 
-        <nav className="company-deeper company-mode-tabs" aria-label="Deeper research">
-          <button type="button" className={!workspace ? "active" : ""} onClick={closeWorkspace}>Thesis check</button>
-          <button type="button" className={workspace === "economics" ? "active" : ""} onClick={() => openWorkspace("economics")}>Economic map</button>
-          <button type="button" className={workspace === "thesis" ? "active" : ""} onClick={() => openWorkspace("thesis")}>Market view</button>
-          <button type="button" className={workspace === "financials" ? "active" : ""} onClick={() => openWorkspace("financials")}>Financials</button>
-          <button type="button" className={workspace === "evidence" ? "active" : ""} onClick={() => openWorkspace("evidence")}>Evidence <small>{company.evidenceCounts.all}</small></button>
-          <button type="button" className="company-deeper-primary" onClick={() => openValuationObject()}>Valuation &amp; sandbox →</button>
+        <nav className="tab-row" aria-label="Deeper research">
+          <button type="button" className={!workspace ? "tab active" : "tab"} onClick={closeWorkspace}>Thesis check</button>
+          <button type="button" className={workspace === "economics" ? "tab active" : "tab"} onClick={() => openWorkspace("economics")}>Economic map</button>
+          <button type="button" className={workspace === "thesis" ? "tab active" : "tab"} onClick={() => openWorkspace("thesis")}>Market view</button>
+          <button type="button" className={workspace === "financials" ? "tab active" : "tab"} onClick={() => openWorkspace("financials")}>Financials</button>
+          <button type="button" className={workspace === "evidence" ? "tab active" : "tab"} onClick={() => openWorkspace("evidence")}>Evidence <small>{company.evidenceCounts.all}</small></button>
+          <button type="button" className="tab-pill-first" onClick={() => openValuationObject()}>Valuation &amp; sandbox →</button>
           <DownloadReportButton ticker={company.ticker} />
         </nav>
 
