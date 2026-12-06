@@ -323,10 +323,7 @@ html {
 .valuation-badge-passed, .valuation-badge-supported, .valuation-badge-model-matches-observed, .valuation-badge-converged, .valuation-badge-good { border-color: var(--research-line-strong); color: var(--research-positive); }
 .valuation-badge-framework-required, .valuation-badge-provisional, .valuation-badge-market-above-bull, .valuation-badge-no-economic-solution, .valuation-badge-model-conservative, .valuation-badge-model-aggressive, .valuation-badge-model-below-observed, .valuation-badge-model-above-observed { border-color: var(--research-faint); color: var(--research-accent); }
 .valuation-badge-failed, .valuation-badge-insufficient-data, .valuation-badge-unavailable, .valuation-badge-fair-value-not-calculated { border-color: var(--research-line-strong); color: var(--research-negative); }
-.valuation-view-nav { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--mi-line-strong); padding: 10px 0 0; }
 .valuation-unit-note { margin: 12px 0 0; border-left: 2px solid var(--mi-accent); padding: 8px 12px; color: var(--mi-text-2); font-size: var(--fs-1); line-height: 1.5; }   /* checklist 12.3 */
-.valuation-view-nav a { flex: 0 0 auto; border: 1px solid transparent; border-bottom: 0; padding: 12px 14px; color: var(--mi-muted); font: 500 var(--fs-1)/1 var(--font); }
-.valuation-view-nav a.active, .valuation-view-nav a:hover { border-color: var(--mi-line-strong); background: var(--mi-surface); color: var(--mi-text); }
 .valuation-overview-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(360px, .85fr); gap: 24px; margin-top: 28px; }
 .valuation-range-surface, .valuation-read-panel, .valuation-mini-ledger, .valuation-triad, .valuation-section, .valuation-framework-state { min-width: 0; border-top: 1px solid var(--mi-line-strong); }
 .valuation-range-surface > header, .valuation-section > header { display: flex; justify-content: space-between; align-items: end; gap: 18px; min-height: 66px; padding: 14px 2px; }
@@ -2065,10 +2062,6 @@ body {
 .watchlist-note { color: var(--research-muted); font-size: var(--fs-2); }
 
 /* Company page (checklist 9.4): one row of deeper views, stored profile folded. */
-.company-deeper { display: flex; flex-wrap: wrap; gap: 8px; margin: -16px 0 24px; }
-.company-deeper button { padding: 6px 14px; border: 1px solid var(--research-line); background: transparent; color: var(--research-text); font: var(--fs-2)/1.4 var(--font-research); cursor: pointer; }
-.company-deeper button:hover { border-color: var(--research-accent); color: var(--research-accent); }
-.company-deeper small { margin-left: 4px; color: var(--research-muted); }
 .company-details { margin-bottom: 32px; border-top: 1px solid var(--research-line); }
 .company-details > summary { padding: 14px 0; cursor: pointer; color: var(--research-muted); font: var(--fs-2)/1.4 var(--font-research); }
 .company-details > summary small { margin-left: 8px; color: var(--research-faint); font-size: var(--fs-1); }
@@ -2387,8 +2380,6 @@ html, body { background: var(--bg); color: var(--fg); font-family: var(--font); 
 }
 
 /* Checklist 18.5: a clear way back from the valuation page to its company */
-.valuation-back { display: inline-block; margin-bottom: 10px; color: var(--research-muted); font-size: var(--fs-2); text-decoration: none; }
-.valuation-back:hover { color: var(--research-text); }
 
 /* Checklist 18.6: fit 1280-pixel screens without sideways scrolling */
 .inflation-cell small { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.35; }
@@ -2548,8 +2539,6 @@ html, body { background: var(--bg); color: var(--fg); font-family: var(--font); 
 .company-crumb-row, .markets-crumb-row { margin-bottom: 10px; }
 .markets-back-link { display: inline-flex; align-items: center; gap: 5px; margin-bottom: 8px; color: var(--research-muted); font: 500 var(--fs-1)/1.3 var(--font-research); text-decoration: none; }
 .markets-back-link:hover { color: var(--research-text); }
-.company-deeper .company-deeper-primary { border-color: var(--research-line-strong); background: var(--surface-2); font-weight: 500; }
-.company-deeper .company-deeper-primary:hover { background: var(--line-strong); }
 
 /* World Macro Map non-nested main container & Diverging chart header spacing */
 .macro-region-layout > .macro-world-main, .macro-transmission-layout > .macro-world-main { min-width: 0; padding: 24px 28px 50px; }
@@ -2747,10 +2736,6 @@ html, body { background: var(--bg); color: var(--fg); font-family: var(--font); 
 /* ==========================================================================
    Inline Company Sub-Views (Economics, Positioning, Financials, Evidence)
    ========================================================================== */
-.company-mode-tabs { margin: 14px 0 22px; gap: 6px; padding-bottom: 14px; border-bottom: 1px solid var(--research-line); }
-.company-mode-tabs button { border-radius: var(--r-sm); padding: 7px 13px; font-size: var(--fs-2); transition: background .15s, border-color .15s, color .15s; }
-.company-mode-tabs button.active { border-color: var(--research-text); background: var(--surface-2); color: var(--research-text); font-weight: 550; }
-.company-mode-tabs .company-deeper-primary { margin-left: auto; }
 
 .research-workspace-layer.workspace-inline { position: static; inset: auto; z-index: auto; display: block; background: transparent; padding: 0; margin-bottom: 40px; }
 .research-workspace-layer.workspace-inline > .research-workspace { width: 100%; height: auto; min-height: 520px; border-radius: var(--r-md); border: 1px solid var(--research-line-strong); background: var(--bg); box-shadow: none; overflow: visible; }
@@ -2774,9 +2759,6 @@ html, body { background: var(--bg); color: var(--fg); font-family: var(--font); 
   .research-workspace-layer.workspace-inline .workspace-body.workspace-with-inspector { grid-template-columns: minmax(0, 1fr); }
   .research-workspace-layer.workspace-inline .workspace-with-inspector .workspace-canvas { border-right: 0; border-bottom: 1px solid var(--research-line-strong); }
   .research-workspace-layer.workspace-inline .workspace-inspector { border-radius: 0 0 var(--r-md) var(--r-md); }
-}
-@media (max-width: 760px) {
-  .company-mode-tabs .company-deeper-primary { margin-left: 0; }
 }
 
 /* Checklist 20.1: what the data says */
@@ -3948,6 +3930,17 @@ a.tdy-line-tk:hover { color: var(--fg); }
 .topbar-state.data-state-live i, .topbar-state.data-state-available i { background: var(--research-positive); }
 .topbar-state.data-state-cached i, .topbar-state.data-state-stale i, .topbar-state.data-state-partial i, .topbar-state.data-state-fixture i, .topbar-state.data-state-demo i { background: var(--research-caution); }
 .topbar-state.data-state-failed i { background: var(--research-negative); }
+/* Shared tab row: company, valuation and markets. Text only; the active tab is underlined on the row's line. */
+.tab-row { display: flex; align-items: stretch; gap: 24px; margin: 0 0 24px; overflow-x: auto; box-shadow: inset 0 -1px 0 var(--line); scrollbar-width: none; }
+.tab-row::-webkit-scrollbar { display: none; }
+.tab-row > .tab { flex: 0 0 auto; padding: 10px 0; border: 0; background: transparent; color: var(--fg-3); font: inherit; font-size: var(--fs-2); line-height: 1.4; white-space: nowrap; text-decoration: none; cursor: pointer; transition: color .15s; }
+.tab-row > .tab:hover, .tab-row > .tab.active { color: var(--fg); }
+.tab-row > .tab.active { box-shadow: inset 0 -1px 0 var(--fg); }
+.tab-row > .tab small { margin-left: 4px; color: var(--fg-3); font-size: inherit; }
+.tab-row > button:not(.tab) { flex: 0 0 auto; align-self: center; margin: 4px 0; padding: 6px 14px; border: 1px solid var(--line-strong); border-radius: var(--r-pill); background: transparent; color: var(--fg-2); font: inherit; font-size: var(--fs-2); line-height: 1.2; white-space: nowrap; cursor: pointer; transition: color .15s, background .15s; }
+.tab-row > button:not(.tab):hover { color: var(--fg); background: var(--surface-2); }
+.tab-row > .tab-pill-first { margin-left: auto; }
+
 /* Pages used to carry their own width and gutters; the column above now owns both. */
 .tdy, .mkt, .mc, .company-control-surface, .valuation-research-surface, .company-index-surface, .company-index-surface.has-watchlist-lead { width: auto; max-width: none; padding: 0; }
 @media (max-width: 767px) {
