@@ -131,7 +131,7 @@
    -------------------------------------------------------------------------- */
 
 .macro-world-surface { min-height: 100%; color: var(--mi-text); font-family: var(--mi-font); }
-.macro-world-header { display: flex; align-items: end; justify-content: space-between; gap: 30px; padding: 28px 34px 20px; border-bottom: 1px solid var(--mi-line-strong); background: var(--bg); }
+.macro-world-header { display: flex; align-items: end; justify-content: space-between; gap: 30px; padding: 28px 0 20px; border-bottom: 1px solid var(--mi-line-strong); background: var(--bg); }
 .macro-world-header > div:first-child > span, .transmission-header > span { color: var(--mi-accent); font: 650 var(--fs-1)/1 var(--font); }
 .macro-world-header h1 { margin: 9px 0 4px; font-size: var(--fs-5); font-weight: 560; letter-spacing: -.045em; }
 .macro-world-header p, .transmission-header p { max-width: 680px; margin: 0; color: var(--mi-muted); font-size: var(--fs-1); line-height: 1.55; }
@@ -250,7 +250,7 @@
 }
 
 @media (max-width: 760px) {
-  .macro-world-header { display: block; padding: 18px 14px 14px; }
+  .macro-world-header { display: block; padding: 18px 0 14px; }
   .macro-world-header h1 { font-size: var(--fs-5); }
   .macro-mode-switch { margin-top: 16px; }
   .macro-mode-switch button { min-width: 0; flex: 1; }
@@ -3939,7 +3939,7 @@ a.tdy-line-tk:hover { color: var(--fg); }
 .tab-row > .tab small { margin-left: 4px; color: var(--fg-3); font-size: inherit; }
 .tab-row > button:not(.tab) { flex: 0 0 auto; align-self: center; margin: 4px 0; padding: 6px 14px; border: 1px solid var(--line-strong); border-radius: var(--r-pill); background: transparent; color: var(--fg-2); font: inherit; font-size: var(--fs-2); line-height: 1.2; white-space: nowrap; cursor: pointer; transition: color .15s, background .15s; }
 .tab-row > button:not(.tab):hover { color: var(--fg); background: var(--surface-2); }
-.tab-row > .tab-pill-first { margin-left: auto; }
+.tab-row > button.tab-pill-first { margin-left: auto; }
 
 /* Pages used to carry their own width and gutters; the column above now owns both. */
 .tdy, .mkt, .mc, .company-control-surface, .valuation-research-surface, .company-index-surface, .company-index-surface.has-watchlist-lead { width: auto; max-width: none; padding: 0; }
