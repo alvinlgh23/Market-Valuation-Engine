@@ -2,28 +2,96 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ==========================================================================
+   Design tokens: one system with alvin-lim.com (docs/ui-unify.md).
+   Near-black page, three greys, 8% hairlines, colour only for up/down numbers
+   and warnings. Everything below the token block refers to these.
+   ========================================================================== */
 :root {
-  --font-terminal: "IBM Plex Mono", "JetBrains Mono", "Geist Mono", "SF Mono", Menlo, Monaco, Consolas, monospace;
-  --font-research: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --research-bg: #090b0b;
-  --research-surface: #0d1010;
-  --research-surface-raised: #121515;
-  --research-line: #292f2e;
-  --research-line-strong: #3a4240;
-  --research-text: #ecebe5;
-  --research-muted: #a2a7a3;
-  --research-faint: #69706c;
-  --research-accent: #d5af64;
-  --research-positive: #86aa8a;
-  --research-negative: #bd7a72;
-  --research-caution: #c4a469;
-  /* Checklist 8.3: five type sizes; nothing below 12px. */
-  --fs-1: 12px;
-  --fs-2: 14px;
-  --fs-3: 16px;
-  --fs-4: 20px;
-  --fs-5: 28px;
+  /* palette */
+  --bg: #08090A;
+  --surface: rgba(255,255,255,.025);
+  --surface-2: rgba(255,255,255,.05);
+  --line: rgba(255,255,255,.08);
+  --line-strong: rgba(255,255,255,.16);
+  --fg: #F7F8F8;
+  --fg-2: rgba(247,248,248,.68);
+  --fg-3: rgba(247,248,248,.45);
+  --up: #6FBF8E;
+  --down: #E07A6F;
+  --warn: #D9A55B;
+  /* type: six sizes, tabular figures instead of a mono face */
+  --fs-1: 12px; --fs-2: 13px; --fs-3: 15px; --fs-4: 18px; --fs-5: 24px; --fs-6: 40px;
+  --font: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, monospace; /* raw ids on Evidence / Full report only */
+  --w-reg: 400; --w-med: 500; --w-strong: 600;
+  --display-tracking: -0.03em;
+  /* radii: three only */
+  --r-sm: 8px; --r-md: 14px; --r-pill: 999px;
+  /* layout */
+  --space-section: clamp(88px, 10vw, 150px);
+  --space-panel: clamp(24px, 4vw, 52px);
+  --space-metadata: 14px;
+  --nav-width: 148px;
+  --control-height: 42px;
+  --edge-glow: linear-gradient(90deg, transparent, var(--line-strong), transparent);
+  /* aliases so older rules keep working (each points at a token above) */
+  --research-bg: var(--bg);
+  --research-surface: var(--surface);
+  --research-surface-raised: var(--surface-2);
+  --surface-hero: var(--surface-2);
+  --research-line: var(--line);
+  --research-line-strong: var(--line-strong);
+  --research-text: var(--fg);
+  --research-muted: var(--fg-2);
+  --research-faint: var(--fg-3);
+  --research-accent: var(--fg);
+  --research-positive: var(--up);
+  --research-negative: var(--down);
+  --research-caution: var(--warn);
+  --mi-bg: var(--bg);
+  --mi-surface: var(--surface);
+  --mi-surface-2: var(--surface-2);
+  --mi-surface-3: var(--surface-2);
+  --mi-line: var(--line);
+  --mi-line-strong: var(--line-strong);
+  --mi-text: var(--fg);
+  --mi-text-2: var(--fg-2);
+  --mi-muted: var(--fg-2);
+  --mi-accent: var(--fg);
+  --mi-green: var(--up);
+  --mi-amber: var(--warn);
+  --mi-red: var(--down);
+  --mi-font: var(--font);
+  --mi-mono: var(--font);
+  --bg-primary: var(--bg);
+  --bg-secondary: var(--surface);
+  --bg-panel: var(--bg);
+  --bg-panel-raised: var(--surface-2);
+  --text-primary: var(--fg);
+  --text-secondary: var(--fg-2);
+  --text-muted: var(--fg-3);
+  --accent-olive: var(--fg);
+  --accent-olive-dim: var(--line-strong);
+  --status-positive: var(--up);
+  --status-negative: var(--down);
+  --status-mixed: var(--warn);
+  --status-unknown: var(--fg-3);
+  --border-primary: var(--line-strong);
+  --border-subtle: var(--line);
+  --font-research: var(--font);
+  --font-body: var(--font);
+  --font-ui: var(--font);
+  --font-display: var(--font);
+  --font-terminal: var(--font);
+  --warm: var(--fg-2);
+  --gap-price: var(--fg);
+  --gap-business: var(--fg-3);
+  --t-12: var(--fs-1); --t-14: var(--fs-2); --t-16: var(--fs-3); --t-20: var(--fs-4); --t-28: var(--fs-5); --t-40: var(--fs-6);
+  --text-xs: var(--fs-1); --text-sm: var(--fs-2); --text-base: var(--fs-3); --text-lg: var(--fs-4); --text-xl: var(--fs-5); --text-2xl: var(--fs-5); --text-display: var(--fs-6);
+  --weight-normal: var(--w-reg); --weight-medium: var(--w-med); --weight-semibold: var(--w-strong); --weight-bold: 700;
 }
+
 
 /* Object-driven information architecture */
 .object-driven-shell .research-app-body { display: grid; grid-template-columns: 1fr; min-height: 0; }
@@ -986,29 +1054,6 @@ html {
    Chainstox Lab / Company Economics research instrument
    -------------------------------------------------------------------------- */
 
-:root {
-  --bg-primary: var(--research-bg);
-  --bg-secondary: var(--research-surface);
-  --bg-panel: var(--research-bg);
-  --bg-panel-raised: var(--research-surface-raised);
-  --text-primary: var(--research-text);
-  --text-secondary: var(--research-muted);
-  --text-muted: var(--research-faint);
-  --accent-olive: var(--research-positive);
-  --accent-olive-dim: var(--research-line-strong);
-  --status-positive: var(--research-positive);
-  --status-negative: var(--research-negative);
-  --status-mixed: var(--research-caution);
-  --status-unknown: var(--research-faint);
-  --border-primary: var(--research-line-strong);
-  --border-subtle: var(--research-line);
-  --font-display: "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --font-body: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "IBM Plex Mono", "JetBrains Mono", "Geist Mono", "SF Mono", Menlo, Monaco, Consolas, monospace;
-  --space-section: clamp(88px, 10vw, 150px);
-  --space-panel: clamp(24px, 4vw, 52px);
-  --space-metadata: 14px;
-}
 
 body {
   background: var(--research-bg);
@@ -1371,38 +1416,6 @@ body {
    Market Intelligence workstation / progressive-depth application
    -------------------------------------------------------------------------- */
 
-:root {
-  --mi-bg: var(--research-surface);
-  --mi-surface: var(--research-surface-raised);
-  --mi-surface-2: var(--research-surface-raised);
-  --mi-surface-3: var(--research-line);
-  --mi-line: var(--research-line);
-  --mi-line-strong: var(--research-line-strong);
-  --mi-text: var(--research-text);
-  --mi-text-2: var(--research-text);
-  --mi-muted: var(--research-muted);
-  --mi-accent: var(--research-caution);
-  --mi-green: var(--research-positive);
-  --mi-amber: var(--research-caution);
-  --mi-red: var(--research-negative);
-  --font-ui: "Avenir Next", Avenir, "Helvetica Neue", sans-serif;
-  --font-mono: "SF Mono", "IBM Plex Mono", "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
-  --text-xs: 11px;
-  --text-sm: 13px;
-  --text-base: 15px;
-  --text-lg: 18px;
-  --text-xl: 22px;
-  --text-2xl: 30px;
-  --text-display: 40px;
-  --weight-normal: 400;
-  --weight-medium: 500;
-  --weight-semibold: 600;
-  --weight-bold: 700;
-  --nav-width: 148px;
-  --control-height: 42px;
-  --mi-font: var(--font-ui);
-  --mi-mono: var(--font-mono);
-}
 
 .research-app-shell {
   min-height: 100dvh;
@@ -2280,30 +2293,6 @@ body {
    structure, Stripe-like explained numbers). Geist for text, Geist Mono for
    figures. Later rules in this block override the older layers above.
    ========================================================================== */
-:root {
-  --font-research: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-body: var(--font-research);
-  --font-ui: var(--font-research);
-  --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, monospace;
-  --font-terminal: var(--font-mono);
-  --mi-font: var(--font-research);
-  --mi-mono: var(--font-mono);
-  --research-bg: #09090b;
-  --research-surface: #0f0f12;
-  --research-surface-raised: #151518;
-  --research-line: #1e1e23;
-  --research-line-strong: #2b2b31;
-  --research-text: #ededef;
-  --research-muted: #9d9da6;
-  --research-faint: #66666f;
-  --research-accent: #ededef;
-  --research-positive: #3ecf8e;
-  --research-negative: #f2555a;
-  --research-caution: #e5a54b;
-  --mi-bg: var(--research-bg);
-  --mi-surface: var(--research-surface);
-  --mi-accent: var(--research-text);
-}
 html, body { background: var(--research-bg); font-family: var(--font-research); letter-spacing: -0.003em; }
 
 /* Shell: icon + micro-label sidebar on the left, content on the right */
@@ -3206,24 +3195,6 @@ html, body { background: var(--research-bg); font-family: var(--font-research); 
    on the cards that matter, and the gap bar as the site's signature.
    Later rules win over every older layer above.
    ========================================================================== */
-:root {
-  /* six type sizes, three weights; display headlines tight and heavy */
-  --t-12: 12px; --t-14: 14px; --t-16: 16px; --t-20: 20px; --t-28: 28px; --t-40: 40px;
-  --w-reg: 400; --w-med: 500; --w-strong: 600;
-  --display-tracking: -0.035em;
-  /* pure black scale: canvas -> card -> raised */
-  --research-bg: #000000;
-  --research-surface: #0a0a0d;
-  --research-surface-raised: #131318;
-  --surface-hero: #131318;
-  --research-line: #1c1c22;
-  --research-line-strong: #2c2c33;
-  --research-text: #f5f5f7;
-  --edge-glow: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.55) 50%, rgba(255,255,255,0) 100%);
-  --warm: #e2b46d;
-  --gap-price: #ff8a5c;
-  --gap-business: #4fe0a6;
-}
 html, body, .rail-shell, .rail-shell .research-app-main, .app-rail, .rail-shell .context-research-nav { background: #000; }
 
 /* Display headline: Geist, heavy, tight, pure white */
