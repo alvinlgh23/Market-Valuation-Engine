@@ -26,7 +26,8 @@
     "test:compare": "node --no-warnings scripts/compare-test.mjs",
     "test:watchlist-board": "node --no-warnings --experimental-strip-types scripts/watchlist-board-test.mjs",
     "test:channels": "node --no-warnings scripts/channel-test.mjs",
-    "test:access": "node --no-warnings scripts/access-test.mjs"
+    "test:access": "node --no-warnings scripts/access-test.mjs",
+    "test:style-audit": "node scripts/style-audit.mjs"
   },
   "dependencies": {
     "next": "^16.2.9",
