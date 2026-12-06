@@ -1,5 +1,6 @@
 import type { ResearchSystem } from "../../../lib/research-system-types";
 import { PageDataStatus } from "../../../components/research/DataStatus";
+import { MarketsTabs } from "../../../components/markets/MarketsTabs";
 import { ResearchShell } from "../../../components/research/ResearchShell";
 import { MacroWorldSurface, type FxPair } from "../../../components/macro/MacroWorldSurface";
 import type { MacroWorld } from "../../../lib/macro-types";
@@ -19,5 +20,5 @@ function fxPairs(data: unknown): Record<string, FxPair> {
 export default async function MacroWorldPage({ searchParams }: { searchParams: Search }) {
   const query = await searchParams;
   const response = await loadResearchSystem();
-  return <ResearchShell active="macro" dataState={researchShellState(response)}><PageDataStatus system={response.data as unknown as ResearchSystem} meta={response.meta} /><MacroWorldSurface world={response.data.world as unknown as MacroWorld} fxPairs={fxPairs(response.data)} initial={{ mode: one(query.mode), region: one(query.region), detail: one(query.detail), edge: one(query.edge) }} /></ResearchShell>;
+  return <ResearchShell active="macro" dataState={researchShellState(response)}><MarketsTabs /><PageDataStatus system={response.data as unknown as ResearchSystem} meta={response.meta} /><MacroWorldSurface world={response.data.world as unknown as MacroWorld} fxPairs={fxPairs(response.data)} initial={{ mode: one(query.mode), region: one(query.region), detail: one(query.detail), edge: one(query.edge) }} /></ResearchShell>;
 }

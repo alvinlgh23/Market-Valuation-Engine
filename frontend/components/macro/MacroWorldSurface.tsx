@@ -166,7 +166,6 @@ export function MacroWorldSurface({ world, initial = {}, fxPairs = {} }: { world
     <div className="macro-world-surface macro-world-upgraded">
       <header className="macro-world-header">
         <div>
-          <Link className="markets-back-link" href="/macro">← Market story</Link>
           <h1>World Macro Map</h1>
           <p>What the world&apos;s big central banks are doing, how it travels into US stocks, and which of your holdings it reached.</p>
         </div>
