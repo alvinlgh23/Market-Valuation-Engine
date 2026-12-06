@@ -3948,6 +3948,8 @@ a.tdy-line-tk:hover { color: var(--fg); }
 .topbar-state.data-state-live i, .topbar-state.data-state-available i { background: var(--research-positive); }
 .topbar-state.data-state-cached i, .topbar-state.data-state-stale i, .topbar-state.data-state-partial i, .topbar-state.data-state-fixture i, .topbar-state.data-state-demo i { background: var(--research-caution); }
 .topbar-state.data-state-failed i { background: var(--research-negative); }
+/* Pages used to carry their own width and gutters; the column above now owns both. */
+.tdy, .mkt, .mc, .company-control-surface, .valuation-research-surface, .company-index-surface, .company-index-surface.has-watchlist-lead { width: auto; max-width: none; padding: 0; }
 @media (max-width: 767px) {
   .research-app-main { padding: 24px 20px 70px; }
   .topbar-inner { padding: 0 20px; }
