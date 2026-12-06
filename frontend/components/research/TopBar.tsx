@@ -12,8 +12,10 @@ export const TOP_LINKS = [
 ] as const;
 
 /** The one top bar: logo, four links, search, data-state dot. Transparent at rest, frosted once the page scrolls. */
-export function TopBar({ active, onSearch, stateClass, stateTitle }: {
+export function TopBar({ active, onSearch, stateClass, stateTitle, menuOpen, onMenuOpenChange }: {
   active: string;
+  menuOpen: boolean;
+  onMenuOpenChange: (open: boolean) => void;
   onSearch: () => void;
   stateClass: string;
   stateTitle: string;
@@ -25,9 +27,15 @@ export function TopBar({ active, onSearch, stateClass, stateTitle }: {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+  // Full-screen menu (under 768px) locks page scroll while open; Esc is handled by the shell's key listener.
+  useEffect(() => {
+    document.documentElement.style.overflow = menuOpen ? "hidden" : "";
+    return () => { document.documentElement.style.overflow = ""; };
+  }, [menuOpen]);
 
   return (
-    <header className={`topbar${scrolled ? " scrolled" : ""}`}>
+    <>
+    <header className={`topbar${scrolled || menuOpen ? " scrolled" : ""}`}>
       <div className="topbar-inner">
         <Link className="topbar-brand" href="/" aria-label="Chainstox, home">
           <BrandMark size={24} />
@@ -45,8 +53,17 @@ export function TopBar({ active, onSearch, stateClass, stateTitle }: {
             <kbd>⌘K</kbd>
           </button>
           <div className={`topbar-state ${stateClass}`} title={stateTitle}><i /></div>
+          <button type="button" className={`topbar-menu${menuOpen ? " open" : ""}`} onClick={() => onMenuOpenChange(!menuOpen)} aria-expanded={menuOpen} aria-controls="topbar-menu" aria-label={menuOpen ? "Close menu" : "Open menu"}><span /><span /></button>
         </div>
       </div>
     </header>
+    {menuOpen ? (
+      <nav id="topbar-menu" className="topbar-menu-panel" aria-label="Menu">
+        {TOP_LINKS.map(([key, label, href]) => (
+          <Link key={key} href={href} aria-current={active === key ? "page" : undefined} onClick={() => onMenuOpenChange(false)}>{label}<span aria-hidden="true">→</span></Link>
+        ))}
+      </nav>
+    ) : null}
+    </>
   );
 }
