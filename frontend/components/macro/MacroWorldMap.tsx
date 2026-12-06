@@ -94,14 +94,14 @@ export function MacroWorldMap({
       <svg className="macro-world-map" viewBox="0 0 960 395" role="img" aria-label="World macro coverage map">
         <defs>
           <radialGradient id="macro-ocean-glow" cx="50%" cy="44%" r="60%">
-            <stop offset="0%" stopColor="#151924" stopOpacity="0.9" />
-            <stop offset="100%" stopColor="#0b0c10" stopOpacity="1" />
+            <stop offset="0%" style={{ stopColor: "var(--surface-2)" }} stopOpacity="0.9" />
+            <stop offset="100%" style={{ stopColor: "var(--bg)" }} stopOpacity="1" />
           </radialGradient>
           <marker id="macro-arc-arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
-            <path d="M0,0.5 L5.5,3 L0,5.5 Z" fill="#e5a54b" fillOpacity="0.85" />
+            <path d="M0,0.5 L5.5,3 L0,5.5 Z" style={{ fill: "var(--warn)" }} fillOpacity="0.85" />
           </marker>
           <marker id="macro-arc-arrow-watch" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
-            <path d="M0,0.5 L5.5,3 L0,5.5 Z" fill="#7d8597" fillOpacity="0.7" />
+            <path d="M0,0.5 L5.5,3 L0,5.5 Z" style={{ fill: "var(--fg-3)" }} fillOpacity="0.7" />
           </marker>
         </defs>
 

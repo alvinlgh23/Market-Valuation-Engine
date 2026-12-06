@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 
 // Colours match --research-bg in globals.css.
-const BACKGROUND = "#090b0b";
+const BACKGROUND = "#08090A";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {

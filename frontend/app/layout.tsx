@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 
 // viewport-fit=cover lets the page run under the notch; globals.css pads the shell with env(safe-area-inset-*).
 export const viewport: Viewport = {
-  themeColor: "#090b0b",
+  themeColor: "#08090A",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover"
