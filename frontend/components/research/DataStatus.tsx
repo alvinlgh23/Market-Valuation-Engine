@@ -23,15 +23,29 @@ function latestObservation(system: ResearchSystem) {
 
 const STATE_WORD: Record<string, string> = { LIVE: "Refreshed", CACHED: "Saved data", STALE: "Out of date", PARTIAL: "Partial", INSUFFICIENT: "Partial", UNAVAILABLE: "No data" };
 
-/** The single place on a page where data provenance is shown. Collapsed by default. */
+function dayMonth(day: string) {
+  const d = new Date(`${day.slice(0, 10)}T12:00:00Z`);
+  return Number.isNaN(d.getTime()) ? day : `${d.getUTCDate()} ${d.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" })}`;
+}
+
+const WARNING_WORDS = new Set(["Out of date", "Partial", "No data", "Unknown"]);
+
+/**
+ * The single place on a page where data provenance is shown. One visible line ("Data to 4 Dec", plus a warning
+ * word only when the data is stale or partial) and the Refresh button; source, snapshot, generation time and
+ * module freshness are folded into "Data details", closed by default. Nothing is removed, only folded.
+ */
 export function DataStatus({ system, info, onRefresh }: { system: ResearchSystem; info: DataStatusInfo; onRefresh: () => void }) {
   const asOf = latestObservation(system);
   const word = info.error ? "Out of date" : STATE_WORD[String(info.state).toUpperCase()] ?? "Unknown";
   const rows = system.modules.core_market.payload?.sectors;
   return <div className="data-status" data-research-status role="status">
-    <details>
-      <summary><i className={`data-status-dot data-status-${word.toLowerCase().replaceAll(" ", "-")}`} aria-hidden="true" />{word}{asOf ? ` · market data as of ${asOf}` : ""}</summary>
+    <span className="data-status-line">{asOf ? `Data to ${dayMonth(asOf)}` : "Data date unavailable"}{WARNING_WORDS.has(word) ? <> · <span className="data-status-warn">{word}</span></> : null}</span>
+    <details className="data-status-details">
+      <summary>Data details</summary>
       <dl>
+        <div><dt>State</dt><dd>{word}</dd></div>
+        {asOf ? <div><dt>Market data as of</dt><dd>{asOf}</dd></div> : null}
         <div><dt>Source</dt><dd>{info.retained ? "Retained previous snapshot" : info.source}</dd></div>
         <div><dt>Snapshot</dt><dd>Core snapshot {info.snapshotId}</dd></div>
         <div><dt>Sector rows</dt><dd>{Array.isArray(rows) ? rows.length : 0}</dd></div>
@@ -40,7 +54,7 @@ export function DataStatus({ system, info, onRefresh }: { system: ResearchSystem
       </dl>
       <ul aria-label="Module freshness">{system.dashboard.freshness.map((item) => <li key={String(item.module)}><span>{item.module}</span><span>{String(item.state || "UNAVAILABLE")}</span><span>{String(item.as_of || "date unavailable")}</span></li>)}</ul>
     </details>
-    <button type="button" onClick={onRefresh} disabled={info.refreshing} aria-label="Refresh measurements">{info.refreshing ? "Refreshing…" : "Refresh"}</button>
+    <button type="button" className="pill-button" onClick={onRefresh} disabled={info.refreshing} aria-label="Refresh measurements">{info.refreshing ? "Refreshing…" : "Refresh"}</button>
   </div>;
 }
 

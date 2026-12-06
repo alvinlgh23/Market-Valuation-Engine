@@ -43,7 +43,7 @@ try {
   const healthTile = clientTable.locator("a").filter({ hasText: "Health care" });
   assert.ok((await healthTile.innerText()).includes(`${Math.abs(healthcare.rel_6m * 100).toFixed(1)}`), "Health care 6-month reading differs from the API");
   const latest = rows.map(row => row.as_of).sort().at(-1);
-  assert.ok((await clientPage.locator("[data-research-status] summary").innerText()).includes(latest), "Data status does not show the latest observation date");
+  assert.ok((await clientPage.locator("[data-research-status]").textContent()).includes(latest), "Data status (Data details) does not show the latest observation date");
   await clientPage.screenshot({ path: `${directory}/markets-client.png`, fullPage: true });
   trace.push({ route: "/markets", stage: "normal browser", sectorRows: await clientTable.locator("a").count() });
   await clientPage.goto(`${base}/markets?sector=semiconductors`, { waitUntil: "domcontentloaded" });
