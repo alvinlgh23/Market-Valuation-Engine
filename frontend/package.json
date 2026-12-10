@@ -27,6 +27,7 @@
     "test:watchlist-board": "node --no-warnings --experimental-strip-types scripts/watchlist-board-test.mjs",
     "test:channels": "node --no-warnings scripts/channel-test.mjs",
     "test:access": "node --no-warnings scripts/access-test.mjs",
+    "test:api-v1": "node --no-warnings --experimental-strip-types scripts/api-v1-test.mjs",
     "test:style-audit": "node scripts/style-audit.mjs"
   },
   "dependencies": {
