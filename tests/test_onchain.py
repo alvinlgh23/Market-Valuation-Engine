@@ -195,3 +195,85 @@ def test_the_sql_file_has_every_required_column_and_no_zero_fill():
     for column in onchain.REQUIRED_COLUMNS:
         assert column in sql
     assert "COALESCE" not in sql.upper().replace("-- ", "").split("SELECT", 1)[1] and "day < CURRENT_DATE" in sql
+
+
+def test_dune_resumes_an_accepted_execution_instead_of_paying_again(monkeypatch):
+    monkeypatch.setenv("DUNE_API_KEY", "k")
+    monkeypatch.setenv("CHAINSTOX_DUNE_QUERY_ID", "42")
+    calls, saved = [], []
+    state = {"status_fails": True}
+
+    def fake(url, method="GET", headers=None, body=None, timeout=30):
+        calls.append((method, url))
+        if url.endswith("/execute"):
+            return {"execution_id": "ex1"}
+        if url.endswith("/status"):
+            if state["status_fails"]:
+                raise TimeoutError("status timed out")
+            return {"is_execution_finished": True, "state": "QUERY_STATE_COMPLETED", "execution_ended_at": "x"}
+        return {"result": {"rows": rows(5)}}
+
+    monkeypatch.setattr(onchain, "_http", fake)
+    first = onchain._refresh_dune({}, NOW, saved.append)
+    assert first["state"] == "FAILED" and first["pending"] == {"execution_id": "ex1", "submitted_on": "2026-12-04"}
+    assert saved == [first["pending"]]                                   # persisted as soon as Dune accepted it
+    calls.clear()
+    state["status_fails"] = False
+    second = onchain._refresh_dune(first, NOW + dt.timedelta(hours=13))
+    assert second["state"] == "OK" and second["execution_id"] == "ex1" and "pending" not in second
+    assert not any(m == "POST" for m, _ in calls)                        # same day: no second paid execution
+    calls.clear()
+    onchain._refresh_dune(first, NOW + dt.timedelta(days=1))
+    assert any(m == "POST" for m, _ in calls)                            # yesterday's pending id is not reused
+
+
+def test_refresh_persists_the_execution_id_before_polling(monkeypatch, tmp_path):
+    monkeypatch.setenv("DUNE_API_KEY", "k")
+    monkeypatch.setenv("CHAINSTOX_DUNE_QUERY_ID", "42")
+    path = tmp_path / "onchain.json"
+    seen = {}
+
+    def fake(url, method="GET", headers=None, body=None, timeout=30):
+        if url.endswith("/execute"):
+            return {"execution_id": "ex9"}
+        if url.endswith("/status"):
+            seen["on_disk"] = json.loads(path.read_text())["dune"]["pending"]["execution_id"]
+            raise TimeoutError("slow")
+        raise RuntimeError("offline")
+
+    monkeypatch.setattr(onchain, "_http", fake)
+    monkeypatch.setattr(onchain, "DOMINANCE_CSV", tmp_path / "d.csv")
+    onchain.refresh(NOW, path)
+    assert seen["on_disk"] == "ex9" and json.loads(path.read_text())["dune"]["pending"]["execution_id"] == "ex9"
+
+
+def test_sql_matches_flow_direction_case_insensitively_and_prices_native_bitcoin_only():
+    sql = (onchain.ROOT / "engine" / "sql" / "onchain_daily.sql").read_text()
+    assert "LOWER(flow_type)" in sql and "'Inflow'" not in sql
+    assert "dune.blockchains" in sql and "WHERE symbol = 'BTC'" not in sql
+
+
+def test_refresh_cli_prints_source_states_without_the_stock_refresh(monkeypatch, tmp_path, capsys):
+    monkeypatch.delenv("DUNE_API_KEY", raising=False)
+    monkeypatch.setattr(onchain, "CACHE", tmp_path / "onchain.json")
+    monkeypatch.setattr(onchain, "DOMINANCE_CSV", tmp_path / "d.csv")
+    day = int(dt.datetime(2026, 12, 5, 12, tzinfo=dt.timezone.utc).timestamp())   # a Saturday
+
+    def fake(url, **kwargs):
+        if url == onchain.LLAMA_URL:
+            return [{"date": str(day), "totalCirculatingUSD": {"peggedUSD": 300e9}}]
+        return {"data": {"market_cap_percentage": {"btc": 58.4}, "updated_at": day}}
+
+    monkeypatch.setattr(onchain, "_http", fake)
+    assert onchain.main(["--refresh"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["dune"]["state"] == "NOT_SET_UP" and out["gecko"]["state"] == "OK"
+    assert "2026-12-05" in (tmp_path / "d.csv").read_text()            # the weekend date is recorded
+
+
+def test_every_schedule_runs_onchain_on_all_seven_days():
+    root = onchain.ROOT
+    for file in ("deploy/oracle/docker-compose.yml", "deploy/server-setup.sh"):
+        text = (root / file).read_text()
+        line = next(line for line in text.splitlines() if "action=onchain-refresh" in line)
+        assert "* * *" in line and "1-5" not in line, file

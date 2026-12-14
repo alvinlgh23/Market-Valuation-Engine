@@ -39,6 +39,13 @@ export function CryptoHoldings({ data }: { data: Holdings }) {
       : <p><b>Crypto assets held, fair value as reported {usd(data.crypto_value?.value)}</b> · as of {day(data.crypto_value?.as_of)} · {filed(data.crypto_value)}<Src fact={data.crypto_value} />
         <small> The filing gives a dollar value, not a count of coins.</small></p>}
 
+    {data.holdings_basis !== "units" && data.holdings.length
+      ? data.holdings.map((h) => <p key={h.asset} className="crypto-newer">
+        Newer disclosure: <b>{h.units.toLocaleString("en-US")} {h.asset}</b> · as of {day(h.as_of)} · {h.source_title ?? "source not stated"}
+        {h.source_url ? <> <a href={h.source_url} target="_blank" rel="noreferrer">source</a></> : null}
+        <small> Not added to the value above, which is the full treasury on an earlier date.</small>
+      </p>) : null}
+
     {data.holdings_basis === "units" ? (data.crypto_value
       ? <p>Worth <b>{usd(data.crypto_value.value)}</b> at {Object.entries(data.coin_price).map(([asset, q], i) => <span key={asset}>{i ? ", " : ""}{asset} {price(q.value)} ({day(q.as_of)} close)</span>)}</p>
       : <p>Value not shown: no coin price was available ({data.missing.filter((m) => m.endsWith("price")).join(", ")}).</p>) : null}
