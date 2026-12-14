@@ -97,6 +97,16 @@ async function handleGet(request: NextRequest) {
       return NextResponse.json({ status: "FAILED", runtime_error: runtimeError(error), error: runtimeError(error).message }, { status: 502 });
     }
   }
+  if (action === "onchain-refresh") {
+    // Every day (weekends too), from the cron: on-chain sources only, so Bitcoin dominance has no weekend gaps. The
+    // stock and company refresh is not run. Dune still executes at most once per UTC day (engine/onchain.py).
+    if (!isOwner(request)) return NextResponse.json({ status: "FAILED", error: "Owner only." }, { status: 403 });
+    try {
+      return NextResponse.json({ status: "OK", onchain: await runPythonJson<Record<string, unknown>>(["-B", "onchain.py", "--refresh"], 300_000) });
+    } catch (error) {
+      return NextResponse.json({ status: "FAILED", runtime_error: runtimeError(error), error: runtimeError(error).message }, { status: 502 });
+    }
+  }
   if (action === "daily-refresh") {
     // P20 item 6: `start=1` starts today's background refresh if it has not run; otherwise this only reports progress.
     // Only the owner (or the cron, with the key) starts it; a visitor's page asks with start=1 too and gets the status.

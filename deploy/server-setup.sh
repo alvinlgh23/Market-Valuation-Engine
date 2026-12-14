@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # One-time setup of a fresh Oracle Cloud Always Free Ubuntu server (Ampere A1, arm64) for CHAINSTOX.
 # Run on the server:  bash server-setup.sh
-# It installs Docker, opens ports 80/443 in the server's own firewall, creates ~/chainstox and adds two cron jobs
-# (daily refresh, weekly backup). The Oracle "security list" must also allow 80/443 - see deploy/LAUNCH.md.
+# It installs Docker, opens ports 80/443 in the server's own firewall, creates ~/chainstox and adds three cron jobs
+# (weekday refresh, weekly backup, on-chain facts every day). The Oracle "security list" must also allow 80/443 - see deploy/LAUNCH.md.
 set -euo pipefail
 
 APP="$HOME/chainstox"
@@ -39,6 +39,8 @@ fi
 # Cron: daily refresh on weekdays at 22:00 UTC (06:00 Singapore, after the US close); weekly backup on Sundays.
 CRON_REFRESH='0 22 * * 1-5 cd $HOME/chainstox && curl -fsS -m 60 -H "x-chainstox-key: $(grep ^CHAINSTOX_OWNER_KEY= .env | cut -d= -f2-)" "http://127.0.0.1:3000/api/research?action=daily-refresh&start=1" >> $HOME/chainstox/backups/refresh.log 2>&1'
 CRON_BACKUP='0 23 * * 0 cd $HOME/chainstox && sudo tar -czf backups/state-$(date +\%F).tgz --exclude=state/caddy-data state && ls -1t backups/state-*.tgz | tail -n +5 | xargs -r rm --'
-( crontab -l 2>/dev/null | grep -v 'chainstox' ; echo "$CRON_REFRESH" ; echo "$CRON_BACKUP" ) | crontab -
+# On-chain facts every day incl. weekends (Bitcoin dominance is recorded once per date and cannot be backfilled).
+CRON_ONCHAIN='30 12 * * * cd $HOME/chainstox && curl -fsS -m 330 -H "x-chainstox-key: $(grep ^CHAINSTOX_OWNER_KEY= .env | cut -d= -f2-)" "http://127.0.0.1:3000/api/research?action=onchain-refresh" >> $HOME/chainstox/backups/refresh.log 2>&1'
+( crontab -l 2>/dev/null | grep -v 'chainstox' ; echo "$CRON_REFRESH" ; echo "$CRON_BACKUP" ; echo "$CRON_ONCHAIN" ) | crontab -
 
 echo "Server ready. Log out and back in once (Docker group), then run deploy/deploy.sh from the Mac."
