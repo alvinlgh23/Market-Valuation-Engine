@@ -202,10 +202,38 @@ def test_newer_balance_sheet_value_supersedes_a_mis_scaled_collateral_count():
     assert out["crypto_value"]["value"] == 979_255_000 and out["crypto_value"]["as_of"] == "2026-09-30"
 
 
-def test_count_that_disagrees_with_its_own_balance_sheet_is_not_shown():
+def test_oversized_count_is_dropped_and_the_balance_sheet_value_shown():
     f = facts(units=[row("2026-06-30", 1_719_000)], current_value=[row("2026-06-30", 592_058_000)],
               fair_value=[row("2026-06-30", 122_235_000)], shares=[row("2026-06-30", 3e8)])
-    assert build(f) is None
+    out = build(f)
+    assert out["holdings"] == [] and out["crypto_value"]["value"] == 714_293_000
+
+
+def test_price_move_since_the_filing_does_not_hide_a_correct_count():
+    # 1,000 BTC worth $30M at the filing-date $30,000 close; today BTC is $100,000 (3.3x).
+    f = facts(units=[row("2026-09-30", 1000)], fair_value=[row("2026-09-30", 30e6)], shares=[row("2026-09-30", 4e6)])
+    today = {"BTC": {"value": 100_000.0, "date": "2026-12-03", "source": "BTC"}}
+    out = ch.build_crypto_holdings("TICK", f, [], today, PRICE, today=TODAY, filing_prices={("BTC", "2026-09-30"): 30_000.0})
+    assert out["holdings_basis"] == "units" and out["crypto_value"]["value"] == 100e6
+    out = ch.build_crypto_holdings("TICK", f, [], today, PRICE, today=TODAY)              # no filing-date close known
+    assert out["holdings_basis"] == "units"
+
+
+def test_count_of_some_coins_is_not_rejected_for_being_a_small_part_of_the_total():
+    # $100M of crypto on the balance sheet, of which an accurate 400 BTC ($20M) is the only counted coin.
+    f = facts(units=[row("2026-09-30", 400)], fair_value=[row("2026-09-30", 100e6)], shares=[row("2026-09-30", 4e6)])
+    out = ch.build_crypto_holdings("TICK", f, [], BTC, PRICE, today=TODAY, filing_prices={("BTC", "2026-09-30"): 50_000.0})
+    assert out["holdings_basis"] == "units" and out["holdings"][0]["units"] == 400
+
+
+def test_newer_count_stays_visible_when_a_total_falls_between_two_counts():
+    # June BTC count, September balance-sheet total, November ETH count.
+    f = facts(units=[row("2026-06-30", 1000)], fair_value=[row("2026-09-30", 90e6)], shares=[row("2026-09-30", 4e6)])
+    f["facts"]["us-gaap"]["CryptoAssetNumberOfUnits"]["units"]["ETH"] = [row("2026-11-15", 5000, form="10-Q")]
+    out = build(f, prices={**BTC, "ETH": {"value": 3000.0, "date": "2026-12-03", "source": "ETH"}})
+    assert out["holdings_basis"] == "reported_fair_value" and out["crypto_value"]["value"] == 90e6   # June BTC not repriced
+    assert [(h["asset"], h["as_of"]) for h in out["holdings"]] == [("ETH", "2026-11-15")]           # November ETH kept, not added
+    assert out["holdings_newest_as_of"] == "2026-11-15"
 
 
 def test_count_that_agrees_with_its_balance_sheet_is_used():
