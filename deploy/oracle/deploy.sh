@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
-# Ship CHAINSTOX from the Mac to the Oracle server behind Cloudflare Tunnel, and build it there (2026-12-04).
+# Ship CHAINSTOX from the owner's Mac to the Oracle server behind Cloudflare Tunnel, and build it there.
+# The Oracle server is the only host (2026-12-15): every update goes out with this script.
 #   deploy/oracle/deploy.sh                 send the code, build on the server, restart
-#   deploy/oracle/deploy.sh --seed-live     also copy the live state from the Mac stack (~/chainstox-local/state)
 # Run it from the owner's main checkout: the nested engine repos (Compass, KOSPI, NEER) are complete only there.
-# The server uses the same compose file as the Mac stack (app on 127.0.0.1:3100 for cloudflared, refresh cron).
+# The compose file is deploy/oracle/docker-compose.yml (app on 127.0.0.1:3100 for cloudflared, refresh cron).
 set -euo pipefail
 TARGET="${CHAINSTOX_SERVER:-ubuntu@161.118.250.63}"
 KEY="${CHAINSTOX_SSH_KEY:-$HOME/.ssh/chainstox-oracle.key}"
 SRC="${CHAINSTOX_SRC:-$(cd "$(dirname "$0")/../.." && pwd)}"
-LIVE="${CHAINSTOX_LOCAL_DIR:-$HOME/chainstox-local}"
 SSH=(ssh -i "$KEY" -o ConnectTimeout=20)
 RSH="ssh -i $KEY -o ConnectTimeout=20"
 cd "$SRC"
@@ -18,7 +17,7 @@ done
 
 echo "0/4 Compose file…"
 "${SSH[@]}" "$TARGET" 'mkdir -p ~/chainstox/src'
-rsync -az -e "$RSH" deploy/local/docker-compose.yml "$TARGET:~/chainstox/docker-compose.yml"
+rsync -az -e "$RSH" deploy/oracle/docker-compose.yml "$TARGET:~/chainstox/docker-compose.yml"
 "${SSH[@]}" "$TARGET" 'test -f ~/chainstox/.env' || { echo "~/chainstox/.env is missing on the server: copy it first (see deploy/oracle/README.md)."; exit 1; }
 
 echo "1/4 Sending source code (keys, saved data and build output excluded)…"
@@ -35,14 +34,7 @@ rsync -az --delete --stats -e "$RSH" \
 echo "2/4 Building the image on the server (first time about 15 minutes)…"
 "${SSH[@]}" "$TARGET" 'cd ~/chainstox/src && docker build -q -t chainstox:latest . >/dev/null && echo built'
 
-if [ "${1:-}" = "--seed-live" ]; then
-  echo "Copying the live state from $LIVE/state…"
-  "${SSH[@]}" "$TARGET" 'sudo chown -R $USER ~/chainstox/state'
-  rsync -az --delete --stats -e "$RSH" --exclude backups/ "$LIVE/state/" "$TARGET:~/chainstox/state/" | grep -E "Total transferred file size" || true
-  "${SSH[@]}" "$TARGET" 'sudo chown -R 1001:1001 ~/chainstox/state'
-fi
-
-# The grouping job's rules file follows the code, as deploy/local/run.sh does on the Mac.
+# The grouping job's rules file follows the code.
 "${SSH[@]}" "$TARGET" 'if [ -d ~/chainstox/groups ]; then cp ~/chainstox/src/engine/business_groups.py ~/chainstox/src/data/business_groups.json ~/chainstox/src/deploy/oracle/groups-job.sh ~/chainstox/groups/; fi'
 
 echo "3/4 Starting…"

@@ -75,7 +75,7 @@ Builds on branch `feat/today-change-feed`; this branch (`feat/telegram-digest`) 
       first sends any message to the bot.
 - [ ] `deploy/env.example`: add `TELEGRAM_BOT_TOKEN=`, `TELEGRAM_CHAT_ID=` and `TELEGRAM_QUIET_DAYS=line`, with a short comment
       on how to get each (BotFather, then the chat-id script).
-- [ ] No compose change is needed, because the app container already loads `.env`. Confirm this by reading `deploy/local/docker-compose.yml`.
+- [ ] No compose change is needed, because the app container already loads `.env`. Confirm this by reading `deploy/oracle/docker-compose.yml`.
 
 ### 5. Checks before done
 - [ ] In `frontend/`: `npm run typecheck`, `npm run lint`, `npm run test:telegram-digest` and `npm run test:today-feed` pass, and `npm run build` succeeds.
