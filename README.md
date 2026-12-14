@@ -49,7 +49,7 @@ engine/data_sources/  adapters for SEC, FRED, market history, Atlanta Fed and mo
 frontend/      Next.js 16 + React 18 site; calls the engines through a restricted Python runner
 data/          reference data, signal history (data/history/*.csv) and the watchlist
 config/        AI model roles (all off until a model is chosen)
-deploy/        Docker hosting: Mac mini + Cloudflare Tunnel (deploy/local) and Oracle Cloud
+deploy/        Docker hosting on the Oracle server behind Cloudflare Tunnel (deploy/oracle)
 tests/         Python tests
 scripts/       helper scripts (Compass data seeding, fixture export)
 docs/archive/  older notes kept for reference
@@ -100,13 +100,13 @@ python -m pytest
 
 ## Deployment
 
-The public site runs as a single Docker image (Next.js with the Python engines) on a Mac mini behind Cloudflare Tunnel. Rebuild and restart with:
+The public site runs as a single Docker image (Next.js with the Python engines) on an Oracle Cloud server behind Cloudflare Tunnel, its only host. Every update is deployed there, from the main checkout:
 
 ```bash
-deploy/local/run.sh
+deploy/oracle/deploy.sh
 ```
 
-See [deploy/local/LOCAL.md](deploy/local/LOCAL.md). The Oracle Cloud setup is in [deploy/LAUNCH.md](deploy/LAUNCH.md). A weekday refresh runs at 06:00 Singapore time, after the US close.
+See [deploy/oracle/README.md](deploy/oracle/README.md). A weekday refresh runs at 06:00 Singapore time, after the US close.
 
 ## Project notes
 

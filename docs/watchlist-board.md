@@ -105,7 +105,7 @@ Replace the "Needs a closer look" and "No company-specific change" groups with t
 - [ ] In `frontend/`: `npm run typecheck`, `npm run lint`, `npm run test:today-feed` and `npm run build -- --webpack` pass.
       Plain `npm run build` fails with the symlinked node_modules; that is expected here.
 - [ ] Run any existing watchlist or compare test scripts in `frontend/package.json` and keep them passing.
-- [ ] Check the page with the real cards, read-only, from `/Users/alvinlim/chainstox-local/state/cache/verdicts`:
+- [ ] Check the page with the real cards, read-only, from `~/chainstox/state/cache/verdicts` on the Oracle server:
   - every holding lands in the right group;
   - no header contradicts its rows;
   - no row has more than one flag;
