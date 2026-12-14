@@ -72,6 +72,11 @@ export function tickerParam(raw: unknown) {
   return ticker;
 }
 
+/** Covered, but the saved result the route serves has not been written yet (it is built by the daily refresh). */
+export function savedDataUnavailable(what: string): never {
+  throw new ApiError(503, "SAVED_DATA_UNAVAILABLE", `The saved ${what} is not available yet. It is built by the daily refresh; please try again later.`);
+}
+
 export function notSaved(ticker: string): never {
   throw new ApiError(404, "NOT_COVERED", `No saved research for ${ticker}. The API serves companies already covered on the site; see GET /api/v1/companies.`);
 }

@@ -173,3 +173,20 @@ def test_a_digest_that_raises_leaves_the_run_done_and_the_key_out_of_the_log(tmp
         raise ValueError("bad digest")
 
     assert _quick_run(tmp_path, digest=explode)["state"] == "DONE"      # even a digest that raises on its own
+
+
+def test_save_valuations_writes_usable_reports_and_keeps_the_last_good_one(tmp_path):
+    def build(ticker):
+        if ticker == "BAD":
+            raise RuntimeError("provider down")
+        if ticker == "THIN":
+            return {"report_type": "intrinsic_valuation", "company": {"ticker": "THIN"}, "validation": {"status": "FAILED"}}
+        return {"report_type": "intrinsic_valuation", "company": {"ticker": ticker, "as_of": "2026-12-12"}, "validation": {"status": "PASSED"}}
+
+    (tmp_path / "THIN.json").write_text('{"ticker": "THIN", "data_date": "2026-12-01", "report": {"old": true}}')
+    out = dr.save_valuations(["AAA", "BAD", "THIN"], TODAY, directory=tmp_path, build=build)
+    assert out["saved"] == ["AAA"] and set(out["failed"]) == {"BAD", "THIN"}
+    saved = json.loads((tmp_path / "AAA.json").read_text())
+    assert saved["data_date"] == TODAY.isoformat() and saved["report"]["company"]["ticker"] == "AAA"
+    assert json.loads((tmp_path / "THIN.json").read_text())["report"] == {"old": True}      # failed build keeps the last good file
+    assert not (tmp_path / "BAD.json").exists()

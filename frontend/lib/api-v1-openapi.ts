@@ -47,7 +47,7 @@ export function openApiDocument(origin: string) {
         },
         Error: {
           type: "object",
-          properties: { api_version: { type: "string" }, error: { type: "object", properties: { code: { type: "string", enum: ["MISSING_KEY", "INVALID_KEY", "RATE_LIMIT", "DAILY_LIMIT", "INVALID_TICKER", "INVALID_QUERY", "NOT_COVERED", "BUSY", "UPSTREAM_ERROR", "NOT_FOUND"] }, message: { type: "string" } } } },
+          properties: { api_version: { type: "string" }, error: { type: "object", properties: { code: { type: "string", enum: ["MISSING_KEY", "INVALID_KEY", "RATE_LIMIT", "DAILY_LIMIT", "INVALID_TICKER", "INVALID_QUERY", "NOT_COVERED", "SAVED_DATA_UNAVAILABLE", "BUSY", "UPSTREAM_ERROR", "NOT_FOUND"] }, message: { type: "string" } } } },
         },
       },
       responses: { Error: { description: "Error. Rate-limited answers carry Retry-After.", content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } } },
@@ -56,10 +56,10 @@ export function openApiDocument(origin: string) {
       "/companies": op("Covered companies", "Tickers with saved research: the companies the /companies/{ticker}/* routes answer for."),
       "/search": op("Search tickers", "Ticker and name lookup over the SEC company list (any US-listed company, covered or not).", { parameters: [{ name: "q", in: "query", required: true, schema: { type: "string", maxLength: 40 } }] }),
       "/companies/{ticker}/verdict": op("Judgment card", "The saved judgment card: valuation, fundamentals, expectations, macro, flow and crowding axes with evidence.", { parameters: [ticker] }),
-      "/companies/{ticker}/valuation": op("Intrinsic valuation", "Scenarios, reverse DCF, assumptions and data quality, on the default assumptions.", { parameters: [ticker] }),
+      "/companies/{ticker}/valuation": op("Intrinsic valuation", "The saved valuation on the default assumptions: scenarios, reverse DCF, assumptions and data quality. Rebuilt by the daily refresh; 503 SAVED_DATA_UNAVAILABLE until one has been saved.", { parameters: [ticker] }),
       "/companies/{ticker}/report": op("Research-note figures", "The figures behind the downloadable research note (same data as the PDF), without the price chart.", { parameters: [ticker] }),
       "/macro": op("Macro dashboard", "The market dashboard and world macro view from the latest daily snapshot."),
-      "/markets/story": op("Market story", "The market story, S&P 500 profit breakdown and scenarios."),
+      "/markets/story": op("Market story", "The market story, S&P 500 profit breakdown and scenarios, as saved by the daily refresh; 503 SAVED_DATA_UNAVAILABLE until one has been saved."),
       "/track-record": op("Track record", "How past readings did: live record, signal tests, exposures and scenario checks."),
     },
   };

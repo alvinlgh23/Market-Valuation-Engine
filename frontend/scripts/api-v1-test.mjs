@@ -79,4 +79,47 @@ assert.match(run("list"), /REVOKED/);
   if (saved === undefined) delete process.env.CHAINSTOX_DOMAIN; else process.env.CHAINSTOX_DOMAIN = saved;
 }
 
+// Saved results only: the readers never build anything, and say how old the saved copy is.
+{
+  const { mkdirSync, writeFileSync } = await import("node:fs");
+  const savedRoot = mkdtempSync(path.join(process.env.TMPDIR || tmpdir(), "api-v1-saved-"));
+  process.env.CHAINSTOX_SAVED_ROOT = savedRoot;
+  const s = await import("../lib/saved-research.ts");
+  const now = new Date("2026-12-15T09:00:00Z");
+  assert.equal(await s.readSavedValuation("AAPL", now), null);                                   // nothing saved: null, no build
+  assert.equal(await s.readSavedMarketStory(now), null);
+  const report = { report_type: "intrinsic_valuation", company: { ticker: "AAPL", as_of: "2026-12-12" }, validation: { status: "PASSED" } };
+  await s.saveValuation("AAPL", report, new Date("2026-12-12T22:00:00Z"));
+  const v = await s.readSavedValuation("aapl", now);
+  assert.equal(v.data.company.ticker, "AAPL"); assert.equal(v.data_date, "2026-12-12"); assert.equal(v.data_state, "CURRENT"); assert.equal(v.age_days, 3);
+  assert.equal((await s.readSavedValuation("AAPL", new Date("2026-12-20T09:00:00Z"))).data_state, "STALE");
+  writeFileSync(path.join(savedRoot, ".cache", "valuations", "MSFT.json"), JSON.stringify({ data_date: "2026-12-12", report }));   // wrong ticker inside
+  assert.equal(await s.readSavedValuation("MSFT", now), null);
+  mkdirSync(path.join(savedRoot, ".cache", "daily"), { recursive: true });
+  writeFileSync(path.join(savedRoot, ".cache", "daily", "market_story.json"), JSON.stringify({ data_date: "2026-12-14", computed_at: "x", data: { story: { headline: "h" } } }));
+  const story = await s.readSavedMarketStory(now);
+  assert.equal(story.data.story.headline, "h"); assert.equal(story.data_date, "2026-12-14"); assert.equal(story.data_state, "CURRENT");
+  delete process.env.CHAINSTOX_SAVED_ROOT;
+  // The v1 routes read only these files.
+  for (const route of ["companies/[ticker]/valuation", "markets/story"]) {
+    const source = readFileSync(path.join(import.meta.dirname, "..", "app", "api", "v1", ...route.split("/"), "route.ts"), "utf8");
+    assert.doesNotMatch(source, /analyzeValuation|runMarketStory|runPython/, `${route} must not build live`);
+  }
+  assert.match(readFileSync(path.join(import.meta.dirname, "..", "app", "api", "v1", "companies", "[ticker]", "report", "route.ts"), "utf8"), /savedOnly: true/);
+}
+
+// Macro: the state comes from what the engine returned, never a default CURRENT.
+{
+  const { macroState, macroAsOf } = await import("../lib/api-v1-macro.ts");
+  const research = (core, world = "CACHED", fallback = false) => ({ data: { modules: { core_market: core }, world: { data_state: world }, dashboard: {} }, meta: { fallback } });
+  const good = { state: "CACHED", payload: { data_quality: { state: "AVAILABLE" }, macro: { tnx_observed_at: "2026-12-12", dxy_observed_at: "2026-12-11T21:00:00Z", vix_level: 15 } } };
+  assert.equal(macroState(research(good)), "CURRENT");
+  assert.equal(macroAsOf(research(good)), "2026-12-12");
+  assert.equal(macroState(research({ state: "UNAVAILABLE", payload: null })), "UNAVAILABLE");               // no snapshot yet
+  assert.equal(macroAsOf(research({ state: "UNAVAILABLE", payload: null })), null);
+  assert.equal(macroState(research({ state: "CACHED", payload: { data_quality: { state: "INSUFFICIENT" }, macro: {} } })), "INSUFFICIENT");
+  assert.equal(macroState(research(good, "UNAVAILABLE")), "PARTIAL");
+  assert.equal(macroState(research(good, "CACHED", true)), "STALE");
+}
+
 console.log("api-v1 tests passed");
