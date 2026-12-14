@@ -360,5 +360,21 @@ def build(cache: dict | None, now: dt.datetime | None = None) -> dict[str, Any]:
             "note": "Single measurements, not a signal. Bitcoin's own exchange flows are not covered."}
 
 
+def main(argv: list[str] | None = None) -> int:
+    """`--refresh`: fetch on-chain sources only and print each source's state (the daily all-week cron uses this, so
+    weekends get a dominance reading without running the stock refresh). No flag: print the six facts."""
+    import argparse
+    parser = argparse.ArgumentParser(description="Crypto on-chain facts.")
+    parser.add_argument("--refresh", action="store_true", help="fetch the sources and print their states")
+    args = parser.parse_args(argv)
+    cache = refresh()
+    if args.refresh:
+        print(json.dumps({"fetched_at": cache["fetched_at"],
+                          **{name: {k: (cache.get(name) or {}).get(k) for k in ("state", "error")} for name in ("dune", "llama", "gecko")}}))
+    else:
+        print(json.dumps(build(cache), indent=2))
+    return 0
+
+
 if __name__ == "__main__":
-    print(json.dumps(build(refresh()), indent=2))
+    raise SystemExit(main())

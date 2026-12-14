@@ -251,3 +251,29 @@ def test_sql_matches_flow_direction_case_insensitively_and_prices_native_bitcoin
     sql = (onchain.ROOT / "engine" / "sql" / "onchain_daily.sql").read_text()
     assert "LOWER(flow_type)" in sql and "'Inflow'" not in sql
     assert "dune.blockchains" in sql and "WHERE symbol = 'BTC'" not in sql
+
+
+def test_refresh_cli_prints_source_states_without_the_stock_refresh(monkeypatch, tmp_path, capsys):
+    monkeypatch.delenv("DUNE_API_KEY", raising=False)
+    monkeypatch.setattr(onchain, "CACHE", tmp_path / "onchain.json")
+    monkeypatch.setattr(onchain, "DOMINANCE_CSV", tmp_path / "d.csv")
+    day = int(dt.datetime(2026, 12, 5, 12, tzinfo=dt.timezone.utc).timestamp())   # a Saturday
+
+    def fake(url, **kwargs):
+        if url == onchain.LLAMA_URL:
+            return [{"date": str(day), "totalCirculatingUSD": {"peggedUSD": 300e9}}]
+        return {"data": {"market_cap_percentage": {"btc": 58.4}, "updated_at": day}}
+
+    monkeypatch.setattr(onchain, "_http", fake)
+    assert onchain.main(["--refresh"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["dune"]["state"] == "NOT_SET_UP" and out["gecko"]["state"] == "OK"
+    assert "2026-12-05" in (tmp_path / "d.csv").read_text()            # the weekend date is recorded
+
+
+def test_every_schedule_runs_onchain_on_all_seven_days():
+    root = onchain.ROOT
+    for file in ("deploy/local/docker-compose.yml", "deploy/server-setup.sh"):
+        text = (root / file).read_text()
+        line = next(line for line in text.splitlines() if "action=onchain-refresh" in line)
+        assert "* * *" in line and "1-5" not in line, file

@@ -40,6 +40,8 @@ services:
         apk add --no-cache curl >/dev/null
         # The key is written into the crontab here, because cron jobs do not inherit the container's environment.
         echo "0,30 22-23 * * 1-5 curl -fsS -m 60 -H \"x-chainstox-key: $$CHAINSTOX_OWNER_KEY\" \"http://app:3000/api/research?action=daily-refresh&start=1&scheduled=1\"" > /etc/crontabs/root
+        # On-chain facts every day incl. weekends (Bitcoin dominance is recorded once per date and cannot be backfilled).
+        echo "30 12 * * * curl -fsS -m 330 -H \"x-chainstox-key: $$CHAINSTOX_OWNER_KEY\" \"http://app:3000/api/research?action=onchain-refresh\"" >> /etc/crontabs/root
         chmod 600 /etc/crontabs/root
         exec crond -f -l 6
     mem_limit: 64m
