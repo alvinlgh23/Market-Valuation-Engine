@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The business-grouping job on the Oracle server (same work as deploy/local/groups/job.sh on the Mac): groups only
+# The business-grouping job on the Oracle server groups only
 # companies in the live watchlist or saved research that have no business group yet, into
 # state/settings/business_groups_added.json, which the app reads without a deploy. Root cron, every three hours.
 set -uo pipefail

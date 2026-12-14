@@ -20,12 +20,12 @@ Build (offline, needs sentence-transformers; not installed in the container):
     python business_groups.py build            fetch Yahoo descriptions, embed, write the data file
     python business_groups.py show NET         print one company's grouping
 
-New companies (owner-approved 2026-12-01, mock v3): a Mac-side job (deploy/local/groups/) runs `add` every
+New companies (owner-approved 2026-12-01, mock v3): a job on the Oracle server (deploy/oracle/groups-job.sh) runs `add` every
 three hours. It groups only companies in the watchlist or saved research that have no row yet and writes them
 to ADDED_PATH, which the live app reads next to the image's file. Each added row carries the VERSION it was
 built under; rows from another version are ignored. Adding rows never changes VERSION. A company without a row
 is PENDING ("not grouped yet") and keeps the rule-based benchmark until the next run.
-    python business_groups.py add --state-dir ~/chainstox-local/state [--base FILE] [--added FILE]
+    python business_groups.py add --state-dir ~/chainstox/state [--base FILE] [--added FILE]
 """
 
 from __future__ import annotations
@@ -281,7 +281,7 @@ def write(data: dict[str, Any], path: Path | None = None) -> Path:
 
 # ---- the Mac-side job (mock v3) ---------------------------------------------------------------
 def in_refresh_window(now: dt.datetime) -> bool:
-    """Weekdays 21:45-24:00 UTC: the scheduled daily update (deploy/local/docker-compose.yml, 22:00-23:30 UTC)."""
+    """Weekdays 21:45-24:00 UTC: the scheduled daily update (deploy/oracle/docker-compose.yml, 22:00-23:30 UTC)."""
     now = now.astimezone(dt.timezone.utc)
     return now.weekday() < 5 and (now.hour, now.minute) >= (21, 45)
 
@@ -332,7 +332,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("build")
     job = sub.add_parser("add", help="the Mac-side job: group companies with no row yet")
-    job.add_argument("--state-dir", type=Path, required=True, help="the live state folder, e.g. ~/chainstox-local/state")
+    job.add_argument("--state-dir", type=Path, required=True, help="the live state folder, e.g. ~/chainstox/state")
     job.add_argument("--base", type=Path, default=None, help="the image's grouping file (default: data/business_groups.json)")
     job.add_argument("--added", type=Path, default=None, help="where to write added rows (default: <state-dir>/settings/business_groups_added.json)")
     job.add_argument("--status-command", default="", help="prints the app's daily_refresh --status JSON; skip while it says RUNNING")
