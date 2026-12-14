@@ -1,7 +1,6 @@
-# CHAINSTOX hosted on the owner's Mac (OrbStack) behind Cloudflare Tunnel, until it moves to a server (2026-11-28).
-# Same image as the Oracle launch; only the front door differs: cloudflared instead of Caddy, so no router port is
-# opened and the home IP is never published. cloudflared runs on the Mac itself (Homebrew system service) and sends
-# chainstox.alvin-lim.com to http://localhost:3100. Lives in ~/chainstox-local (deploy/local/run.sh copies it there).
+# CHAINSTOX on the Oracle server behind Cloudflare Tunnel, the only host since 2026-12-15 (the Mac mini hosted it
+# 2026-11-28 to 2026-12-04). cloudflared runs on the server (systemd) and sends chainstox.alvin-lim.com to
+# http://localhost:3100, so no port is open. Lives in ~/chainstox on the server; deploy/oracle/deploy.sh copies it there.
 name: chainstox
 
 services:
@@ -19,13 +18,13 @@ services:
       - ./state/data/history:/app/data/history
       - ./state/settings:/app/state
     ports:
-      - "127.0.0.1:3100:3000"   # this Mac only: cloudflared and the owner's browser; never the LAN or the internet
+      - "127.0.0.1:3100:3000"   # this server only, for cloudflared; never the internet
     mem_limit: 4g
     networks: [chainstox]
 
   # Daily refresh on weekdays after the US close. (The app itself also asks for today's refresh each time it starts;
   # see the Dockerfile CMD. That start does nothing when today's run is done or running.)
-  # - Weekdays 22:00 UTC (06:00 Singapore), retried every 30 minutes to 23:30 in case the Mac was asleep: the
+  # - Weekdays 22:00 UTC (06:00 Singapore), retried every 30 minutes to 23:30 in case a run was missed: the
   #   "scheduled" run repeats an earlier refresh from the same day, so cards and write-ups use that day's close. Once a
   #   run has started after the close, the retries do nothing. Write-ups already made today are kept, not rewritten.
   refresh:
@@ -47,7 +46,7 @@ services:
     mem_limit: 64m
     networks: [chainstox]
 
-# Its own network, apart from the other containers on this Mac (Vaultwarden, Immich…). The tunnel's only route is
+# Its own network, apart from any other containers on the server. The tunnel's only route is
 # localhost:3100; keep it that way in the Cloudflare dashboard.
 networks:
   chainstox:

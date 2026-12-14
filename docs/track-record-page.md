@@ -78,7 +78,7 @@ Then these sections, in this order:
 
 ### 4. Checks before done
 - [ ] In `frontend/`: `npm run typecheck`, `npm run lint` and `npm run build -- --webpack` pass. The plain `npm run build` fails with the symlinked node_modules; that is expected here.
-- [ ] Check the loader against the real files (read-only): the repo's `data/*.json` and `/Users/alvinlim/chainstox-local/state/data/history/track_record.json`.
+- [ ] Check the loader against the real files (read-only): the repo's `data/*.json` and `~/chainstox/state/data/history/track_record.json` on the Oracle server.
 - [ ] The Python test above passes.
 - [ ] Commit on `feat/track-record-page`. Do not push, deploy or touch `main`.
 
