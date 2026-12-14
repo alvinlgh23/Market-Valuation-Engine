@@ -26,7 +26,13 @@ NOT_COUNTED = [
 ]
 
 UNITS_CONCEPT = "CryptoAssetNumberOfUnits"
-FAIR_VALUE_CONCEPT = "CryptoAssetFairValue"
+# Only the balance-sheet line items. The plain ``CryptoAssetFairValue`` concept is also used for disclosures of
+# assets the company does NOT own (Robinhood tags $37.9B of customer crypto held in custody with it), so it is never
+# read as holdings.
+BALANCE_SHEET_VALUE_CONCEPTS = ("CryptoAssetFairValueCurrent", "CryptoAssetFairValueNoncurrent")
+# A machine-read coin count is cross-checked against the balance-sheet value of the same date; outside this band one
+# of the two is wrong (CleanSpark tagged a 1,719 BTC collateral receivable as 1,719,000 units) and nothing is shown.
+UNITS_VS_BALANCE_SHEET_BAND = (1 / 3, 3.0)
 CASH_CONCEPTS = ("CashAndCashEquivalentsAtCarryingValue", "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents")
 DEBT_TOTAL_CONCEPTS = (
     "LongTermDebtAndFinanceLeaseObligations",
@@ -35,8 +41,10 @@ DEBT_TOTAL_CONCEPTS = (
     "DebtLongtermAndShorttermCombinedAmount",
     "LongTermDebt",
 )
-DEBT_CURRENT_CONCEPTS = ("LongTermDebtAndFinanceLeaseObligationsCurrent", "LongTermDebtAndCapitalLeaseObligationsCurrent", "DebtCurrent", "LongTermDebtCurrent")
-DEBT_NONCURRENT_CONCEPTS = ("LongTermDebtAndFinanceLeaseObligationsNoncurrent", "LongTermDebtAndCapitalLeaseObligationsNoncurrent", "LongTermDebtNoncurrent")
+DEBT_CURRENT_CONCEPTS = ("LongTermDebtAndFinanceLeaseObligationsCurrent", "LongTermDebtAndCapitalLeaseObligationsCurrent", "DebtCurrent",
+                         "LongTermDebtCurrent", "NotesPayableCurrent", "ConvertibleNotesPayableCurrent", "LoansPayableCurrent")
+DEBT_NONCURRENT_CONCEPTS = ("LongTermDebtAndFinanceLeaseObligationsNoncurrent", "LongTermDebtAndCapitalLeaseObligationsNoncurrent",
+                            "LongTermDebtNoncurrent", "LongTermNotesPayable", "ConvertibleNotesPayableNoncurrent", "LongTermLoansPayable")
 PREFERRED_CONCEPTS = ("TemporaryEquityLiquidationPreference", "PreferredStockLiquidationPreferenceValue")
 PREFERRED_SHARES_CONCEPT = "PreferredStockSharesOutstanding"
 SHARE_CONCEPTS = ("CommonStockSharesOutstanding",)
@@ -99,6 +107,20 @@ def _latest(rows: list[dict], forms: tuple[str, ...] | None = BALANCE_FORMS) -> 
     return max(rows, key=lambda r: (str(r["end"]), str(r.get("filed", "")), str(r.get("accn", ""))))
 
 
+def _at(facts: dict, concept: str, end: str, unit: str = "USD") -> dict | None:
+    """The most recently filed 10-K/10-Q value of ``concept`` for the balance-sheet date ``end``."""
+    rows = [r for r in _rows(facts, concept, unit) if str(r["end"]) == str(end) and r.get("form") in BALANCE_FORMS]
+    return max(rows, key=lambda r: (str(r.get("filed", "")), str(r.get("accn", "")))) if rows else None
+
+
+def _first_at(facts: dict, concepts: tuple[str, ...], end: str) -> dict | None:
+    for concept in concepts:
+        row = _at(facts, concept, end)
+        if row is not None:
+            return row
+    return None
+
+
 def _latest_across(facts: dict, concepts: tuple[str, ...], unit: str = "USD") -> dict | None:
     """Latest period end across the concepts; earlier concepts win a tie. Concepts are never mixed in one row."""
     best = None
@@ -113,7 +135,7 @@ def _latest_across(facts: dict, concepts: tuple[str, ...], unit: str = "USD") ->
 
 def _unit_asset(unit_name: str) -> str | None:
     lowered = unit_name.lower()
-    if lowered in {"bitcoin", "btc"}:
+    if lowered in {"bitcoin", "bitcoins", "btc"}:
         return "BTC"
     if lowered in {"ether", "ethereum", "eth"}:
         return "ETH"
@@ -176,12 +198,53 @@ def has_crypto_evidence(facts: dict | None, evidence: list[dict] | None) -> bool
         return True
     if not facts:
         return False
-    return bool(xbrl_holdings(facts)) or _fair_value_row(facts) is not None
+    return bool(xbrl_holdings(facts)) or balance_sheet_value(facts) is not None
 
 
-def _fair_value_row(facts: dict) -> dict | None:
-    row = _latest(_rows(facts, FAIR_VALUE_CONCEPT, "USD"))
-    return row if row is not None and row["val"] > 0 else None
+def balance_sheet_value(facts: dict, end: str | None = None) -> dict | None:
+    """Crypto on the balance sheet at ``end`` (default: the latest date either line is reported): the current plus the
+    noncurrent line of that date. The same number tagged as both lines (Bit Digital) is one line, not two."""
+    if end is None:
+        dates = [str(r["end"]) for c in BALANCE_SHEET_VALUE_CONCEPTS for r in _rows(facts, c, "USD") if r.get("form") in BALANCE_FORMS]
+        if not dates:
+            return None
+        end = max(dates)
+    lines = [row for row in (_at(facts, c, end) for c in BALANCE_SHEET_VALUE_CONCEPTS) if row is not None]
+    if len(lines) == 2 and float(lines[0]["val"]) == float(lines[1]["val"]):
+        lines = [max(lines, key=lambda r: str(r.get("filed", "")))]
+    value = sum(float(r["val"]) for r in lines)
+    if not lines or value <= 0:
+        return None
+    newest = max(lines, key=lambda r: str(r.get("filed", "")))
+    return {**newest, "val": value, "end": end, "concept": " + ".join(r["concept"] for r in lines)}
+
+
+def resolve_holdings(facts: dict | None, evidence: list[dict] | None, prices: dict[str, dict] | None) -> tuple[list[dict], dict | None]:
+    """Which disclosure prices the section: ``(coin counts, None)`` or ``([], balance-sheet value row)``, or
+    ``([], None)`` when the filings cannot be reconciled.
+
+    A balance-sheet value newer than any coin count supersedes the counts (Bit Digital's 2022 BTC count must not be
+    repriced when its September 2026 10-Q reports the whole treasury). A machine-read count that disagrees with the
+    balance sheet of its own date beyond ``UNITS_VS_BALANCE_SHEET_BAND`` is not trusted, and no figure is guessed."""
+    facts = facts or {}
+    holdings = merge_holdings(xbrl_holdings(facts) if facts else [], curated_holdings(evidence))
+    sheet = balance_sheet_value(facts) if facts else None
+    if not holdings:
+        return [], sheet
+    if sheet is not None and any(str(item["as_of"]) < str(sheet["end"]) for item in holdings):
+        return [], sheet
+    for as_of in sorted({item["as_of"] for item in holdings if item["origin"] == "sec_xbrl"}):
+        same_day = balance_sheet_value(facts, as_of)
+        dated = [item for item in holdings if item["as_of"] == as_of]
+        quotes = [(prices or {}).get(item["asset"]) or {} for item in dated]
+        if same_day is None or not all(_num(q.get("value")) and q["value"] > 0 for q in quotes):
+            continue
+        priced = sum(item["units"] * float(q["value"]) for item, q in zip(dated, quotes))
+        low, high = UNITS_VS_BALANCE_SHEET_BAND
+        if not low <= priced / float(same_day["val"]) <= high:
+            log.warning("crypto holdings: coin count (%s) disagrees with the %s balance sheet; not shown", as_of, as_of)
+            return [], None
+    return holdings, None
 
 
 # ----------------------------------------------------------------------------------------------
@@ -195,18 +258,30 @@ def _cash(facts: dict) -> dict | None:
     return _fact(float(row["val"]), row["end"], _source_label(row), _filing_url(facts, row), concept=row["concept"])
 
 
-def _debt(facts: dict) -> dict | None:
-    total = _latest_across(facts, DEBT_TOTAL_CONCEPTS)
-    current = _latest_across(facts, DEBT_CURRENT_CONCEPTS)
-    noncurrent = _latest_across(facts, DEBT_NONCURRENT_CONCEPTS)
-    aligned = current is not None and noncurrent is not None and current["end"] == noncurrent["end"]
-    if aligned and (total is None or str(current["end"]) > str(total["end"])):
+def _debt(facts: dict, balance_date: str | None = None) -> dict | None:
+    """Debt on the balance-sheet date only: a reported total, else the current plus the noncurrent line. A total from
+    an older period is never subtracted from today's holdings (Nakamoto: a March 2025 $64,370 instead of $104.9M of
+    current notes). When only one of the two lines is reported, the result says which part it covers."""
+    if balance_date is None:
+        latest = [r for r in (_latest_across(facts, group) for group in (DEBT_TOTAL_CONCEPTS, DEBT_CURRENT_CONCEPTS, DEBT_NONCURRENT_CONCEPTS)) if r]
+        if not latest:
+            return None
+        balance_date = max(str(r["end"]) for r in latest)
+    total = _first_at(facts, DEBT_TOTAL_CONCEPTS, balance_date)
+    current = _first_at(facts, DEBT_CURRENT_CONCEPTS, balance_date)
+    noncurrent = _first_at(facts, DEBT_NONCURRENT_CONCEPTS, balance_date)
+    if current is not None and noncurrent is not None:
         value = float(current["val"]) + float(noncurrent["val"])
-        return _fact(value, current["end"], _source_label(noncurrent), _filing_url(facts, noncurrent),
-                     concept=f"{current['concept']} + {noncurrent['concept']}")
+        if total is None or value >= float(total["val"]):
+            return _fact(value, balance_date, _source_label(noncurrent), _filing_url(facts, noncurrent),
+                         concept=f"{current['concept']} + {noncurrent['concept']}", coverage="current and noncurrent")
     if total is not None:
-        return _fact(float(total["val"]), total["end"], _source_label(total), _filing_url(facts, total), concept=total["concept"])
-    return None
+        return _fact(float(total["val"]), balance_date, _source_label(total), _filing_url(facts, total), concept=total["concept"], coverage="total")
+    part = current or noncurrent
+    if part is None:
+        return None
+    coverage = "current only" if part is current else "noncurrent only"
+    return _fact(float(part["val"]), balance_date, _source_label(part), _filing_url(facts, part), concept=part["concept"], coverage=coverage)
 
 
 def _preferred(facts: dict, balance_date: str | None) -> dict | None:
@@ -275,8 +350,7 @@ def build_crypto_holdings(
     """
     facts = facts or {}
     today = today or dt.date.today()
-    holdings = merge_holdings(xbrl_holdings(facts) if facts else [], curated_holdings(evidence))
-    fair_value_row = None if holdings else (_fair_value_row(facts) if facts else None)
+    holdings, fair_value_row = resolve_holdings(facts, evidence, prices)
     if not holdings and fair_value_row is None:
         return None
 
@@ -302,8 +376,8 @@ def build_crypto_holdings(
         crypto_value = _fact(float(row["val"]), row["end"], _source_label(row), _filing_url(facts, row), basis="reported_fair_value", concept=row["concept"])
 
     cash = _cash(facts) if facts else None
-    debt = _debt(facts) if facts else None
-    balance_date = (cash or debt or {}).get("as_of")
+    balance_date = (cash or {}).get("as_of") or (fair_value_row or {}).get("end")
+    debt = _debt(facts, balance_date) if facts else None
     preferred = _preferred(facts, balance_date) if facts else None
     shares = _shares(facts) if facts else None
     if cash is None:
@@ -332,6 +406,10 @@ def build_crypto_holdings(
     if crypto is not None:
         net = crypto + (cash["value"] if cash else 0.0) - (debt["value"] if debt else 0.0) - (preferred["value"] if preferred else 0.0)
         left_out = [name for name, item in (("cash", cash), ("debt", debt), ("preferred", preferred)) if item is None]
+        if debt is not None and debt.get("coverage") == "current only":
+            left_out.append("noncurrent debt")
+        elif debt is not None and debt.get("coverage") == "noncurrent only":
+            left_out.append("current debt")
         net_value = _fact(net, balance_date, "Crypto value plus cash, minus debt and preferred liquidation preference", None,
                           left_out=left_out)
     price_to_net = _ratio(market_cap["value"] if market_cap else None, net_value["value"] if net_value and net_value["value"] > 0 else None)
@@ -418,6 +496,7 @@ def collect_crypto_holdings(ticker: str, *, today: dt.date | None = None) -> dic
 
         prices: dict[str, dict] = {}
         wanted = {item["asset"] for item in merge_holdings(xbrl_holdings(facts) if facts else [], curated_holdings(evidence))}
+        wanted &= set(COIN_SYMBOLS)
         for asset in sorted(wanted):
             quote = _latest_close(fetch_yahoo_history(COIN_SYMBOLS[asset], period="1mo"), COIN_SYMBOLS[asset])
             if quote:

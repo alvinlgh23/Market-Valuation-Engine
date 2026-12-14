@@ -64,6 +64,16 @@ Decision: where no unit count exists (MARA, COIN) the automatic path does not pr
 filing's own dollar fair value of crypto assets ("Crypto assets held, fair value as reported", dated to the period end), with no coin
 price line. Nothing is estimated. A preferred figure is only used when it carries the same period end as the cash figure.
 
+**Corrections after review (2026-12-14, Devin review of PR #35):**
+- The dollar figure comes only from the balance-sheet lines `CryptoAssetFairValueCurrent` + `CryptoAssetFairValueNoncurrent` of
+  one date (the same number tagged as both lines counts once). The plain `CryptoAssetFairValue` concept is never used: Robinhood
+  tags $37.9B of customer custody crypto with it. MARA therefore shows its $1.23B balance-sheet line, not the $2.84B disclosure.
+- A balance-sheet value dated after a coin count supersedes the count (Bit Digital: 2022 BTC count vs. September 2026 10-Q).
+- A machine-read count that is outside 1/3–3x of the balance-sheet value of its own date is not shown, and nothing is guessed
+  (CleanSpark's 1,719 BTC collateral receivable arrives as 1,719,000 units).
+- Debt is read only at the balance-sheet date: a total, else current + noncurrent lines, including notes- and loans-payable
+  concepts (Nakamoto: $104.9M current + $60.0M long-term notes, not a March 2025 $64,370). One line alone is labelled as partial.
+
 **Curated MSTR entry added:** `MSTR-2026-11-29-BTC-HELD`, 852,500 BTC as of 2026-11-29, read from the BTC Update table of the
 Strategy Inc Form 8-K filed 2026-11-30 (accession 0001193125-26-480940) through `sec_filings.fetch_filing_text`.
 

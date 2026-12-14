@@ -63,22 +63,32 @@ def _dune_rows(payload: dict) -> list[dict]:
     return (payload.get("result") or {}).get("rows") or []
 
 
-def _refresh_dune(previous: dict, now: dt.datetime) -> dict:
+def _refresh_dune(previous: dict, now: dt.datetime, on_submit: Any = None) -> dict:
+    """One paid Dune execution per UTC day. The execution id is kept (and handed to on_submit, which persists it) the
+    moment Dune accepts the POST, so a same-day rerun after a timeout or failed fetch resumes that execution instead
+    of paying for another one."""
     key, query_id = os.environ.get("DUNE_API_KEY", "").strip(), os.environ.get("CHAINSTOX_DUNE_QUERY_ID", "").strip()
     if not key or not query_id:
         return {"state": "NOT_SET_UP", "rows": [], "error": None}
     headers = {"X-Dune-API-Key": key, "Content-Type": "application/json"}
     today = now.astimezone(dt.timezone.utc).date().isoformat()
     kept = {k: previous.get(k) for k in ("execution_id", "ended_at", "executed_on")}
+    pending = previous.get("pending") if (previous.get("pending") or {}).get("submitted_on") == today else None
     try:
-        if previous.get("executed_on") == today and previous.get("rows"):
+        if not pending and previous.get("executed_on") == today and previous.get("rows"):
             payload = _http(f"{DUNE_API}/query/{query_id}/results?limit=5000", headers=headers)
             return {"state": "OK", "rows": _dune_rows(payload) or previous["rows"], "execution_id": previous.get("execution_id"),
                     "ended_at": previous.get("ended_at"), "executed_on": today, "error": None}
-        execution = _http(f"{DUNE_API}/query/{query_id}/execute", "POST", headers, {})
-        execution_id = execution.get("execution_id")
-        if not execution_id:
-            raise RuntimeError("Dune did not return an execution id")
+        if pending:
+            execution_id = pending["execution_id"]                     # resume today's accepted execution
+        else:
+            execution = _http(f"{DUNE_API}/query/{query_id}/execute", "POST", headers, {})
+            execution_id = execution.get("execution_id")
+            if not execution_id:
+                raise RuntimeError("Dune did not return an execution id")
+            pending = {"execution_id": execution_id, "submitted_on": today}
+            if on_submit:
+                on_submit(pending)
         deadline, status = time.monotonic() + DUNE_TIMEOUT_SECONDS, {}
         while time.monotonic() < deadline:
             status = _http(f"{DUNE_API}/execution/{execution_id}/status", headers=headers)
@@ -88,12 +98,16 @@ def _refresh_dune(previous: dict, now: dt.datetime) -> dict:
         if not status.get("is_execution_finished"):
             raise TimeoutError(f"Dune execution not finished after {DUNE_TIMEOUT_SECONDS}s")
         if status.get("state") != "QUERY_STATE_COMPLETED":
+            pending = None                                             # it ended without rows: a rerun may execute again
             raise RuntimeError(f"Dune execution ended as {status.get('state')}")
         payload = _http(f"{DUNE_API}/execution/{execution_id}/results?limit=5000", headers=headers)
         return {"state": "OK", "rows": _dune_rows(payload), "execution_id": execution_id,
                 "ended_at": status.get("execution_ended_at"), "executed_on": today, "error": None}
     except Exception as exc:  # noqa: BLE001 - a failed source keeps its last good data and says so
-        return {"state": "FAILED", **kept, "rows": previous.get("rows") or [], "error": _clean(exc, key)}
+        failed = {"state": "FAILED", **kept, "rows": previous.get("rows") or [], "error": _clean(exc, key)}
+        if pending:
+            failed["pending"] = pending
+        return failed
 
 
 def _refresh_llama(previous: dict) -> dict:
@@ -153,15 +167,23 @@ def refresh(now: dt.datetime | None = None, path: Path | None = None) -> dict[st
     now = now or dt.datetime.now(dt.timezone.utc)
     path = path or CACHE
     previous = load_cache(path) or {}
+
+    def remember_submission(pending: dict) -> None:
+        _write(path, {**previous, "dune": {**(previous.get("dune") or {}), "pending": pending}})
+
     cache = {"fetched_at": now.isoformat(timespec="seconds"),
-             "dune": _refresh_dune(previous.get("dune") or {}, now),
+             "dune": _refresh_dune(previous.get("dune") or {}, now, remember_submission),
              "llama": _refresh_llama(previous.get("llama") or {}),
              "gecko": _refresh_gecko(previous.get("gecko") or {})}
+    _write(path, cache)
+    return cache
+
+
+def _write(path: Path, cache: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(".tmp")
     temporary.write_text(json.dumps(cache, indent=2) + "\n")
     temporary.replace(path)
-    return cache
 
 
 # ---------------------------------------------------------------- facts (pure)

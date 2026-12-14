@@ -7,7 +7,7 @@
 --   day                     UTC calendar day (today's unfinished day is excluded)
 --   fees_btc                total transaction fees paid in the day's blocks, in BTC          (bitcoin.blocks.total_fees)
 --   miner_revenue_btc       block subsidy plus fees, in BTC                                  (bitcoin.blocks.total_reward)
---   btc_price_usd           average of the day's BTC price in USD                            (prices.day, symbol BTC)
+--   btc_price_usd           average of the day's BTC price in USD                            (prices.day, native bitcoin only)
 --   spent_btc               BTC spent that day by ordinary transactions (coinbase excluded)  (bitcoin.inputs.value)
 --   spent_btc_old           the part of spent_btc whose coins were last moved 22,320 or more blocks earlier
 --                           (about 155 days, the usual long-term-holder line)
@@ -28,11 +28,15 @@ WITH blocks AS (
 
 price AS (
     SELECT
-        CAST(DATE_TRUNC('day', timestamp) AS date) AS day,
-        AVG(price) AS btc_price_usd
-    FROM prices.day
-    WHERE symbol = 'BTC'
-      AND timestamp >= CAST(CURRENT_DATE AS timestamp) - INTERVAL '400' day
+        CAST(DATE_TRUNC('day', p.timestamp) AS date) AS day,
+        AVG(p.price) AS btc_price_usd
+    FROM prices.day AS p
+    -- native Bitcoin only: other chains list assets with the symbol BTC too, and averaging them in skews the price
+    JOIN dune.blockchains AS chain
+      ON chain.name = 'bitcoin'
+     AND p.blockchain = chain.name
+     AND p.contract_address = chain.token_address
+    WHERE p.timestamp >= CAST(CURRENT_DATE AS timestamp) - INTERVAL '400' day
     GROUP BY 1
 ),
 
@@ -54,10 +58,10 @@ flows AS (
     SELECT
         CAST(DATE_TRUNC('day', block_time) AS date) AS day,
         SUM(CASE WHEN token_symbol IN ('USDT', 'USDC', 'DAI', 'FDUSD', 'PYUSD', 'USDe')
-                 THEN CASE flow_type WHEN 'Inflow' THEN amount_usd WHEN 'Outflow' THEN -amount_usd END
+                 THEN CASE LOWER(flow_type) WHEN 'inflow' THEN amount_usd WHEN 'outflow' THEN -amount_usd END
             END) AS eth_cex_stable_net_usd,
         SUM(CASE WHEN token_symbol NOT IN ('USDT', 'USDC', 'DAI', 'FDUSD', 'PYUSD', 'USDe')
-                 THEN CASE flow_type WHEN 'Inflow' THEN amount_usd WHEN 'Outflow' THEN -amount_usd END
+                 THEN CASE LOWER(flow_type) WHEN 'inflow' THEN amount_usd WHEN 'outflow' THEN -amount_usd END
             END) AS eth_cex_other_net_usd
     FROM cex.flows
     WHERE blockchain = 'ethereum'

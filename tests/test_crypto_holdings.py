@@ -12,12 +12,14 @@ def row(end, val, form="10-Q", filed="2026-11-02", accn="0000000001-26-000001", 
     return {"end": end, "val": val, "form": form, "filed": filed, "accn": accn, **extra}
 
 
-def facts(units=None, fair_value=None, cash=None, debt=None, preferred=None, pref_shares=None, shares=None):
+def facts(units=None, fair_value=None, cash=None, debt=None, preferred=None, pref_shares=None, shares=None, current_value=None):
     g = {}
     if units is not None:
         g["CryptoAssetNumberOfUnits"] = {"units": {"Bitcoin": units}}
     if fair_value is not None:
-        g["CryptoAssetFairValue"] = {"units": {"USD": fair_value}}
+        g["CryptoAssetFairValueNoncurrent"] = {"units": {"USD": fair_value}}
+    if current_value is not None:
+        g["CryptoAssetFairValueCurrent"] = {"units": {"USD": current_value}}
     if cash is not None:
         g["CashAndCashEquivalentsAtCarryingValue"] = {"units": {"USD": cash}}
     if debt is not None:
@@ -180,3 +182,65 @@ def test_registry_has_verifiable_mstr_entry():
     entries = [e for e in load_operational_evidence("MSTR") if e.metric == "btc_held"]
     assert entries and entries[0].unit == "BTC" and entries[0].source_type == "issuer_8k"
     assert entries[0].verification_status == "DOCUMENTARY_VERIFIED"
+
+
+# ---- Devin review of PR #35: each case below is taken from the filing it names.
+
+def test_custody_disclosure_is_not_the_companys_crypto():
+    # Robinhood 10-Q, accession 0001783879-26-000167: $37.9B CryptoAssetFairValue held for users, off balance sheet.
+    f = facts(shares=[row("2026-09-30", 9e8)])
+    f["facts"]["us-gaap"]["CryptoAssetFairValue"] = {"units": {"USD": [row("2026-09-30", 37.9e9)]}}
+    assert build(f) is None and ch.has_crypto_evidence(f, []) is False
+
+
+def test_newer_balance_sheet_value_supersedes_a_mis_scaled_collateral_count():
+    # CleanSpark: 1,719 BTC collateral receivable tagged with scale 3 (1,719,000 units) at June; 10-K at September.
+    f = facts(units=[row("2026-06-30", 1_719_000)], current_value=[row("2026-09-30", 809_681_000, form="10-K")],
+              fair_value=[row("2026-09-30", 169_574_000, form="10-K")], shares=[row("2026-09-30", 3e8)])
+    out = build(f)
+    assert out["holdings"] == [] and out["holdings_basis"] == "reported_fair_value"
+    assert out["crypto_value"]["value"] == 979_255_000 and out["crypto_value"]["as_of"] == "2026-09-30"
+
+
+def test_count_that_disagrees_with_its_own_balance_sheet_is_not_shown():
+    f = facts(units=[row("2026-06-30", 1_719_000)], current_value=[row("2026-06-30", 592_058_000)],
+              fair_value=[row("2026-06-30", 122_235_000)], shares=[row("2026-06-30", 3e8)])
+    assert build(f) is None
+
+
+def test_count_that_agrees_with_its_balance_sheet_is_used():
+    f = facts(units=[row("2026-09-30", 1000)], fair_value=[row("2026-09-30", 60e6)], shares=[row("2026-09-30", 4e6)])
+    out = build(f)
+    assert out["holdings_basis"] == "units" and out["crypto_value"]["value"] == 50e6
+
+
+def test_old_counts_are_not_repriced_when_a_newer_filing_values_the_treasury():
+    # Bit Digital: 917 BTC (Dec 2022) and 10,221 ETH (Sep 2025); Sep 2026 10-Q reports $200.534M, tagged as both lines.
+    f = facts(units=[row("2022-12-31", 917, form="10-K")], current_value=[row("2026-09-30", 200_534_000)],
+              fair_value=[row("2026-09-30", 200_534_000)], shares=[row("2026-09-30", 3e8)])
+    f["facts"]["us-gaap"]["CryptoAssetNumberOfUnits"]["units"]["ETH"] = [row("2025-09-30", 10_221)]
+    out = build(f, prices={**BTC, "ETH": {"value": 3000.0, "date": "2026-12-03", "source": "ETH"}})
+    assert out["holdings"] == [] and out["crypto_value"]["value"] == 200_534_000   # the same number twice is one line
+    assert out["holdings_newest_as_of"] == "2026-09-30"
+
+
+def test_debt_is_taken_at_the_balance_sheet_date_including_notes_payable():
+    # Nakamoto 10-Q, accession 0001628280-26-073455: $104.915M current notes; the only LongTermDebt is March 2025.
+    f = facts(fair_value=[row("2026-09-30", 357_916_000)], cash=[row("2026-09-30", 19_420_000)],
+              debt=[row("2025-03-31", 64_370)], shares=[row("2026-09-30", 4e8)])
+    g = f["facts"]["us-gaap"]
+    g["NotesPayableCurrent"] = {"units": {"USD": [row("2026-09-30", 104_915_000)]}}
+    g["LongTermNotesPayable"] = {"units": {"USD": [row("2026-09-30", 59_957_000)]}}
+    out = build(f)
+    assert out["debt"]["value"] == 164_872_000 and out["debt"]["as_of"] == "2026-09-30"
+    assert out["net_crypto_value"]["value"] == 357_916_000 + 19_420_000 - 164_872_000
+
+
+def test_old_debt_is_never_subtracted_and_partial_debt_says_so():
+    f = facts(fair_value=[row("2026-09-30", 1e8)], cash=[row("2026-09-30", 1e6)], debt=[row("2025-03-31", 64_370)])
+    out = build(f)
+    assert out["debt"] is None and "debt" in out["net_crypto_value"]["left_out"]
+    f["facts"]["us-gaap"]["NotesPayableCurrent"] = {"units": {"USD": [row("2026-09-30", 5e6)]}}
+    out = build(f)
+    assert out["debt"]["value"] == 5e6 and out["debt"]["coverage"] == "current only"
+    assert "noncurrent debt" in out["net_crypto_value"]["left_out"]
