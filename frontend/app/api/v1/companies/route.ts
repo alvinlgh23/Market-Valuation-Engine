@@ -8,7 +8,8 @@ export { options as OPTIONS } from "../../../../lib/api-v1";
 // GET /api/v1/companies: the companies with saved research, the ones the company routes answer for.
 export const GET = v1(async () => {
   const root = path.resolve(process.cwd(), "..", ".cache");
-  const list = async (dir: string) => (await readdir(path.join(root, dir)).catch(() => [] as string[])).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5).toUpperCase());
+  // index.json in company_economics is the shared profile index, not a company called INDEX.
+  const list = async (dir: string) => (await readdir(path.join(root, dir)).catch(() => [] as string[])).filter((f) => f.endsWith(".json") && f !== "index.json").map((f) => f.slice(0, -5).toUpperCase());
   const [cards, profiles] = await Promise.all([list("verdicts"), list("company_economics")]);
   const tickers = Array.from(new Set([...cards, ...profiles])).filter((t) => /^[A-Z][A-Z0-9.^=-]{0,11}$/.test(t)).sort();
   const companies = await Promise.all(tickers.map(async (ticker) => {

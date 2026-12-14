@@ -1,7 +1,7 @@
 // Public API v1 (2026-12-10): key issue/list/revoke script, key lookup and per-key limits.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -50,5 +50,33 @@ await new Promise((r) => setTimeout(r, 20));
 run("revoke", entry.id);
 assert.equal(k.findApiKey(key), null);
 assert.match(run("list"), /REVOKED/);
+
+// Overlapping changes: a revoke racing several issues must stay revoked, and no issued key may be lost.
+{
+  const { execFile } = await import("node:child_process");
+  const runAsync = (...args) => new Promise((resolve, reject) => execFile(process.execPath, [path.join(import.meta.dirname, "api-key.mjs"), ...args], { env: process.env }, (error, stdout) => (error ? reject(error) : resolve(stdout))));
+  const victim = run("issue", "Victim").match(/Issued (cx_[A-Za-z0-9_-]{8})/)[1];
+  const before = JSON.parse(readFileSync(process.env.CHAINSTOX_API_KEYS_FILE, "utf8")).keys.length;
+  await Promise.all([runAsync("revoke", victim), ...Array.from({ length: 8 }, (_, i) => runAsync("issue", `Racer ${i}`))]);
+  const after = JSON.parse(readFileSync(process.env.CHAINSTOX_API_KEYS_FILE, "utf8")).keys;
+  assert.equal(after.length, before + 8, "every concurrent issue is kept");
+  assert.equal(after.find((x) => x.id === victim)?.revoked, true, "a concurrent update must not undo a revoke");
+  assert.equal(existsSync(`${process.env.CHAINSTOX_API_KEYS_FILE}.lock`), false, "the lock is released");
+}
+
+// Public origin: never the container's bind address.
+{
+  const { publicOrigin } = await import("../lib/api-origin.ts");
+  const req = (headers, origin = "http://0.0.0.0:3000") => ({ headers: new Headers(headers), nextUrl: { origin } });
+  const saved = process.env.CHAINSTOX_DOMAIN;
+  delete process.env.CHAINSTOX_DOMAIN;
+  assert.equal(publicOrigin(req({ host: "chainstox.alvin-lim.com" })), "https://chainstox.alvin-lim.com");                       // tunnel keeps the Host
+  assert.equal(publicOrigin(req({ host: "0.0.0.0:3000", "x-forwarded-host": "chainstox.alvin-lim.com", "x-forwarded-proto": "https" })), "https://chainstox.alvin-lim.com");
+  assert.equal(publicOrigin(req({ host: "localhost:3100" }, "http://localhost:3100")), "http://localhost:3100");                   // local development
+  assert.doesNotMatch(publicOrigin(req({ host: "0.0.0.0:3000" })), /0\.0\.0\.0/);
+  process.env.CHAINSTOX_DOMAIN = "https://site.example/";
+  assert.equal(publicOrigin(req({ host: "0.0.0.0:3000" })), "https://site.example");
+  if (saved === undefined) delete process.env.CHAINSTOX_DOMAIN; else process.env.CHAINSTOX_DOMAIN = saved;
+}
 
 console.log("api-v1 tests passed");

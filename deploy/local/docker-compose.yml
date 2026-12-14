@@ -11,6 +11,8 @@ services:
     env_file: .env
     environment:
       NODE_ENV: production
+      # Public address for API docs and Telegram links (the tunnel's hostname); .env may override it.
+      CHAINSTOX_DOMAIN: ${CHAINSTOX_DOMAIN:-chainstox.alvin-lim.com}
       CHAINSTOX_WATCHLIST: /app/state/watchlist.json
       # Public API v1 keys (hashes only), issued with: docker compose exec app node scripts/api-key.mjs issue "Name"
       CHAINSTOX_API_KEYS_FILE: /app/state/api_keys.json
