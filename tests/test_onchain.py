@@ -273,7 +273,7 @@ def test_refresh_cli_prints_source_states_without_the_stock_refresh(monkeypatch,
 
 def test_every_schedule_runs_onchain_on_all_seven_days():
     root = onchain.ROOT
-    for file in ("deploy/local/docker-compose.yml", "deploy/server-setup.sh"):
+    for file in ("deploy/oracle/docker-compose.yml", "deploy/server-setup.sh"):
         text = (root / file).read_text()
         line = next(line for line in text.splitlines() if "action=onchain-refresh" in line)
         assert "* * *" in line and "1-5" not in line, file
