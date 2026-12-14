@@ -8,6 +8,8 @@ services:
     environment:
       NODE_ENV: production
       CHAINSTOX_WATCHLIST: /app/state/watchlist.json
+      # Public API v1 keys (hashes only), issued with: docker compose exec app node scripts/api-key.mjs issue "Name"
+      CHAINSTOX_API_KEYS_FILE: /app/state/api_keys.json
     # Only what the site writes is mounted: the cache, the signal history and the owner's watchlist (own folder,
     # CHAINSTOX_WATCHLIST). The reference files in data/ come with the image, so code updates reach them.
     volumes:

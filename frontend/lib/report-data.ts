@@ -3,6 +3,7 @@ import path from "node:path";
 import { analyzeValuation } from "./valuation-service";
 import { guardRead } from "./access";
 import { hasSavedResearch } from "./stored";
+import { readSavedValuation } from "./saved-research";
 
 // The downloadable research note reads only what the site already computed: the judgment card (rules + checked AI
 // write-up), the valuation report and the stored company profile. Nothing here calculates a new number.
@@ -23,7 +24,8 @@ async function readJson(file: string): Promise<Json | null> {
   }
 }
 
-export async function loadReportData(tickerInput: string, options: { chart?: boolean } = {}): Promise<ReportData | null> {
+/** `savedOnly` (the public API): the valuation comes from the saved file only, never a new build. */
+export async function loadReportData(tickerInput: string, options: { chart?: boolean; savedOnly?: boolean } = {}): Promise<ReportData | null> {
   const ticker = tickerInput.trim().toUpperCase();
   if (!TICKER.test(ticker) || ticker.startsWith("-")) return null;
   // Only a company the site has saved gets a note: an unknown ticker never starts a valuation from here (the page and
@@ -32,7 +34,9 @@ export async function loadReportData(tickerInput: string, options: { chart?: boo
   const [card, stored, valuation, chart] = await Promise.all([
     readJson(path.join(ROOT, ".cache", "verdicts", `${ticker}.json`)),
     readJson(path.join(ROOT, ".cache", "company_economics", `${ticker}.json`)),
-    guardRead(() => analyzeValuation(ticker)).then((result) => result.report).catch(() => null),
+    options.savedOnly
+      ? readSavedValuation(ticker).then((saved) => saved?.data ?? null)
+      : guardRead(() => analyzeValuation(ticker)).then((result) => result.report).catch(() => null),
     options.chart === false ? Promise.resolve(null) : priceChart(ticker),
   ]);
   if (!card && !valuation) return null;

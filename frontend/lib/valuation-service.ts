@@ -2,6 +2,7 @@ import { runPythonJson, runtimeError, PythonRuntimeError } from "./python-runtim
 import type { ValuationReport } from "./valuation-research";
 import { guardWork, type HeaderSource } from "./access";
 import { hasSavedResearch } from "./stored";
+import { saveValuation } from "./saved-research";
 
 const TICKER = /^[A-Z][A-Z0-9.-]{0,9}$/;
 const CACHE_MS = 15 * 60 * 1000;
@@ -84,7 +85,10 @@ export async function analyzeValuation(tickerInput: string, options: { refresh?:
         cache.delete(cacheKey);
         return { status: "INSUFFICIENT_DATA", report, meta: { data_state: "INSUFFICIENT_DATA", source: "PYTHON_INTRINSIC_VALUATION", as_of: report.company.as_of } };
       }
-      if (status === "SUPPORTED_VALUATION" || status === "FRAMEWORK_REQUIRED") cache.set(cacheKey, { at: Date.now(), report });
+      if (status === "SUPPORTED_VALUATION" || status === "FRAMEWORK_REQUIRED") {
+        cache.set(cacheKey, { at: Date.now(), report });
+        if (!Object.keys(overrides).length) void saveValuation(ticker, report);   // default assumptions only: what the API serves
+      }
       else if (cached) return { status: availability(cached.report), report: cached.report, meta: { data_state: "STALE", source: "VALUATION_MEMORY_CACHE", as_of: cached.report.company.as_of, response_cached_at: new Date(cached.at).toISOString(), error_code: "DATA_COVERAGE", error: "Refresh returned insufficient financial coverage; showing prior report." } };
       return { status, report, meta: { data_state: availableDataState(status, true), source: "PYTHON_INTRINSIC_VALUATION", as_of: report.company.as_of } };
     } catch (error) {

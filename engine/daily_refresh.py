@@ -8,7 +8,9 @@
 1. builds the judgment card for every watchlist company (this records card history and the card cache, the same
    as opening each company page);
 2. precomputes what moved each price, the next events and FX moves, each stamped with its data date;
-3. scores the valuation track record (track_record.py).
+3. saves each watchlist company's default valuation (.cache/valuations/<TICKER>.json) and the market story
+   (market_story.json here), so the public API serves saved results and never builds them on a request;
+4. scores the valuation track record (track_record.py).
 
 The status file says how far it has got, so the pages can show "updating 4 of 12" and one data date.
 Nothing here calls the company research refresh (`refresh=1` / `--refresh`); inflation, KOSPI and the macro series are
@@ -30,6 +32,7 @@ from typing import Any, Callable
 
 ROOT = Path(__file__).resolve().parents[1]
 DAILY = ROOT / ".cache" / "daily"
+VALUATIONS = ROOT / ".cache" / "valuations"
 STATUS = DAILY / "status.json"
 LOG = DAILY / "refresh.log"
 
@@ -85,6 +88,34 @@ def precomputed(name: str, today: dt.date | None = None, directory: Path = DAILY
     return payload.get("data")
 
 
+def save_valuations(tickers: list[str], today: dt.date, directory: Path = VALUATIONS,
+                    build: Callable[[str], dict[str, Any]] | None = None) -> dict[str, Any]:
+    """Build and save the default-assumption valuation of each ticker. A failed or unusable build keeps the last saved
+    file (with its own date) instead of replacing it."""
+    if build is None:
+        from intrinsic_valuation import build_valuation_report
+        build = build_valuation_report
+    saved, failed = [], {}
+    for ticker in tickers:
+        try:
+            report = build(ticker)
+            usable = (isinstance(report, dict) and report.get("report_type") == "intrinsic_valuation"
+                      and (report.get("company") or {}).get("ticker") == ticker
+                      and (report.get("validation") or {}).get("status") != "FAILED")
+            if not usable:
+                raise ValueError("no usable valuation")
+            _write(directory / f"{ticker}.json", {"ticker": ticker, "data_date": today.isoformat(), "saved_at": _now(), "report": report})
+            saved.append(ticker)
+        except Exception as exc:  # noqa: BLE001 - one company must not stop the rest
+            failed[ticker] = f"{type(exc).__name__}: {exc}"
+    return {"saved": saved, "failed": failed}
+
+
+def _market_story() -> dict[str, Any]:
+    import market_story
+    return market_story.build()
+
+
 def run(today: dt.date | None = None, *, directory: Path = DAILY, tickers: list[str] | None = None,
         build: Callable[[str], dict[str, Any]] | None = None, steps: dict[str, Callable[[], Any]] | None = None,
         score: Callable[[], Any] | None = None, ai: Callable[[dict[str, Any]], Any] | None = None,
@@ -100,7 +131,8 @@ def run(today: dt.date | None = None, *, directory: Path = DAILY, tickers: list[
         import research_system
         market = lambda: research_system.refresh_market(today)   # noqa: E731
     if steps is None:
-        steps = {"drivers": cv.watchlist_drivers, "events": cv.watchlist_events, "fx": cv.fx_moves}
+        steps = {"drivers": cv.watchlist_drivers, "events": cv.watchlist_events, "fx": cv.fx_moves,
+                 "valuations": lambda: save_valuations(tickers, today), "market_story": _market_story}
     if score is None:
         import track_record
         score = track_record.run
