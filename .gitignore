@@ -8,3 +8,8 @@ __pycache__/
 .env.*
 frontend/artifacts/
 *.tsbuildinfo
+ml/filing_tagger/out/
+models/
+Automation/
+Crypto_Treasury_Company/
+On-chain-analysis/
