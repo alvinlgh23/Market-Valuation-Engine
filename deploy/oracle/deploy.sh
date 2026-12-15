@@ -2,7 +2,7 @@
 # Ship CHAINSTOX from the owner's Mac to the Oracle server behind Cloudflare Tunnel, and build it there.
 # The Oracle server is the only host (2026-12-15): every update goes out with this script.
 #   deploy/oracle/deploy.sh                 send the code, build on the server, restart
-# Run it from the owner's main checkout: the nested engine repos (Compass, KOSPI, NEER) are complete only there.
+# Runs from any clone of the repo (the engine folders are part of it now), and from GitHub Actions on push to main.
 # The compose file is deploy/oracle/docker-compose.yml (app on 127.0.0.1:3100 for cloudflared, refresh cron).
 set -euo pipefail
 TARGET="${CHAINSTOX_SERVER:-ubuntu@161.118.250.63}"
@@ -17,7 +17,9 @@ done
 
 echo "0/4 Compose file…"
 "${SSH[@]}" "$TARGET" 'mkdir -p ~/chainstox/src'
-rsync -az -e "$RSH" deploy/oracle/docker-compose.yml "$TARGET:~/chainstox/docker-compose.yml"
+rsync -az -e "$RSH" deploy/oracle/docker-compose.yml deploy/oracle/env-from-bws.sh "$TARGET:~/chainstox/"
+# Keys come from Bitwarden when ~/chainstox/.bws-token exists; otherwise the server's .env is kept as it is.
+"${SSH[@]}" "$TARGET" 'bash ~/chainstox/env-from-bws.sh'
 "${SSH[@]}" "$TARGET" 'test -f ~/chainstox/.env' || { echo "~/chainstox/.env is missing on the server: copy it first (see deploy/oracle/README.md)."; exit 1; }
 
 echo "1/4 Sending source code (keys, saved data and build output excluded)…"

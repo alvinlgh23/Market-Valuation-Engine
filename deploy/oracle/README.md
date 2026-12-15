@@ -33,7 +33,9 @@ chainstox.alvin-lim.com. The app listens on `127.0.0.1:3100` only. The compose f
 
 ## Every deploy
 
-From the main checkout on the Mac (the nested engine repos are complete only there):
+Automatic: every push to `main` runs `.github/workflows/deploy-oracle.yml` (also **Run workflow** in the
+Actions tab). Changes only to `Automation/`, `On-chain-analysis/`, `Crypto_Treasury_Company/`, `ml/`, or `.md`
+files skip it. By hand, from any clone with the SSH key:
 
 ```
 deploy/oracle/deploy.sh
@@ -41,6 +43,24 @@ deploy/oracle/deploy.sh
 
 It sends the code (keys, saved data, `.git`, build output excluded), builds on the server, refreshes the grouping
 job's files and restarts. The state on the server is never overwritten.
+
+## Keys (Bitwarden Secrets Manager)
+
+`~/chainstox/.env` is rebuilt from the Bitwarden project `valuation-engine` on every deploy by
+`env-from-bws.sh`, when `~/chainstox/.bws-token` exists. Without that file the server's `.env` is left as it is.
+The script refuses to write if the current `.env` has a key Bitwarden lacks, and lists the key names.
+
+One-time switch, on the server (the script is copied to `~/chainstox/` by any deploy after this change):
+
+1. In Bitwarden, create a machine account `oracle-prod` with **read** access to `valuation-engine` only, and an
+   access token for it.
+2. Save the token without it reaching shell history:
+   `install -m 600 /dev/null ~/chainstox/.bws-token && nano ~/chainstox/.bws-token` (paste, save).
+3. `bash ~/chainstox/env-from-bws.sh --check` lists any keys in `.env` that Bitwarden does not have yet. Add them
+   in the web app (project `valuation-engine`) and run it again until it passes.
+4. Deploy. The old file is kept as `~/chainstox/.env.before-bws`; delete it once the site works.
+
+To change a key: edit it in Bitwarden, then redeploy (or run `env-from-bws.sh` and `docker compose up -d`).
 
 ## Rollback
 

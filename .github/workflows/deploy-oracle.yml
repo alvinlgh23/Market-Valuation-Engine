@@ -1,0 +1,50 @@
+name: Deploy CHAINSTOX to Oracle
+
+# Runs deploy/oracle/deploy.sh from GitHub instead of the owner's Mac.
+# Repository secrets needed (Settings > Secrets and variables > Actions):
+#   ORACLE_SSH_KEY      private key that logs in as ubuntu@ the server (contents of chainstox-oracle.key)
+#   ORACLE_KNOWN_HOSTS  output of `ssh-keyscan 161.118.250.63`, checked against the server once
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "Automation/**"
+      - "On-chain-analysis/**"
+      - "Crypto_Treasury_Company/**"
+      - "ml/**"
+      - "scripts/secrets/**"
+      - "**/*.md"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-oracle
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: SSH key
+        env:
+          ORACLE_SSH_KEY: ${{ secrets.ORACLE_SSH_KEY }}
+          ORACLE_KNOWN_HOSTS: ${{ secrets.ORACLE_KNOWN_HOSTS }}
+        run: |
+          test -n "$ORACLE_SSH_KEY" || { echo "Secret ORACLE_SSH_KEY is not set."; exit 1; }
+          test -n "$ORACLE_KNOWN_HOSTS" || { echo "Secret ORACLE_KNOWN_HOSTS is not set."; exit 1; }
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$ORACLE_SSH_KEY" > ~/.ssh/chainstox-oracle.key
+          chmod 600 ~/.ssh/chainstox-oracle.key
+          printf '%s\n' "$ORACLE_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Deploy
+        run: bash deploy/oracle/deploy.sh
+
+      - name: Remove key
+        if: always()
+        run: rm -f ~/.ssh/chainstox-oracle.key
