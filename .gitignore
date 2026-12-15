@@ -12,3 +12,4 @@ ml/filing_tagger/out/
 models/
 node_modules/
 .DS_Store
+.idea/

@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {"name": "kospi-backend", "runtimeExecutable": "python3", "runtimeArgs": ["KOSPI_Backend_v2.py"], "port": 8000}
+  ]
+}
