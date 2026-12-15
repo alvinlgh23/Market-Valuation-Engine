@@ -1,0 +1,1399 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>On-Chain Intelligence // BTC Market Regime</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&family=Bebas+Neue&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg:        #080b0f;
+      --bg2:       #0d1117;
+      --bg3:       #131920;
+      --bg4:       #1a2230;
+      --border:    #1e2d3d;
+      --border2:   #243345;
+      --text:      #c9d4e0;
+      --text2:     #7a91a8;
+      --text3:     #3d5268;
+      --amber:     #f5a623;
+      --amber2:    #c7841a;
+      --amber-dim: rgba(245,166,35,0.12);
+      --amber-glow:rgba(245,166,35,0.06);
+      --bull:      #2ecc71;
+      --bull-dim:  rgba(46,204,113,0.1);
+      --bear:      #e74c3c;
+      --bear-dim:  rgba(231,76,60,0.1);
+      --neut:      #4a6280;
+      --caution:   #f39c12;
+      --caution-dim: rgba(243,156,18,0.1);
+      --blue:      #3b82f6;
+      --blue-dim:  rgba(59,130,246,0.1);
+      --mono: 'IBM Plex Mono', monospace;
+      --sans: 'IBM Plex Sans', sans-serif;
+      --display: 'Bebas Neue', sans-serif;
+      --radius: 2px;
+      --shadow: 0 0 40px rgba(0,0,0,0.6);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.6;
+      min-height: 100vh;
+      background-image:
+        radial-gradient(ellipse 60% 40% at 80% 10%, rgba(245,166,35,0.03) 0%, transparent 60%),
+        radial-gradient(ellipse 40% 60% at 10% 90%, rgba(59,130,246,0.02) 0%, transparent 60%);
+    }
+
+    /* ── SCANLINE OVERLAY ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,0.03) 2px,
+        rgba(0,0,0,0.03) 4px
+      );
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    /* ── LAYOUT ── */
+    .page { max-width: 1380px; margin: 0 auto; padding: 0 24px 80px; }
+
+    /* ── TOPBAR ── */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 0;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 16px; }
+    .topbar-logo {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--amber);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      border: 1px solid var(--amber2);
+      padding: 4px 10px;
+      background: var(--amber-glow);
+    }
+    .topbar-title {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text2);
+      letter-spacing: 0.06em;
+    }
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .topbar-stat {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text2);
+    }
+    .topbar-stat span { color: var(--text); font-weight: 500; }
+    .live-dot {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--bull);
+      letter-spacing: 0.08em;
+    }
+    .live-dot::before {
+      content: '';
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--bull);
+      box-shadow: 0 0 6px var(--bull);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+    /* ── HERO HEADER ── */
+    .hero {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: end;
+      gap: 40px;
+      padding: 48px 0 40px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 32px;
+    }
+    .hero-eyebrow {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--amber);
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+    .hero-regime {
+      font-family: var(--display);
+      font-size: clamp(52px, 7vw, 96px);
+      line-height: 0.9;
+      letter-spacing: 0.02em;
+      color: #ffffff;
+      text-shadow: 0 0 60px rgba(245,166,35,0.15);
+      margin-bottom: 20px;
+    }
+    .hero-regime em {
+      color: var(--amber);
+      font-style: normal;
+    }
+    .hero-meta {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text2);
+      display: flex;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+    .hero-meta span { color: var(--text); }
+    .hero-score-block { text-align: right; }
+    .hero-score-num {
+      font-family: var(--display);
+      font-size: 72px;
+      line-height: 1;
+      color: var(--amber);
+      text-shadow: 0 0 40px rgba(245,166,35,0.3);
+    }
+    .hero-score-label {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text2);
+      letter-spacing: 0.1em;
+      margin-top: 4px;
+    }
+    .hero-conviction {
+      display: inline-block;
+      margin-top: 8px;
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border: 1px solid var(--amber2);
+      color: var(--amber);
+      background: var(--amber-glow);
+    }
+
+    /* ── KPI ROW ── */
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      margin-bottom: 32px;
+    }
+    .kpi {
+      background: var(--bg2);
+      padding: 20px 18px;
+      position: relative;
+      overflow: hidden;
+    }
+    .kpi::after {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 1px;
+      background: var(--amber);
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .kpi:hover::after { opacity: 1; }
+    .kpi-label {
+      font-family: var(--mono);
+      font-size: 9px;
+      font-weight: 500;
+      color: var(--text3);
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .kpi-value {
+      font-family: var(--mono);
+      font-size: 22px;
+      font-weight: 500;
+      color: var(--text);
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+    .kpi-sub {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text2);
+    }
+    .kpi-value.bull { color: var(--bull); }
+    .kpi-value.bear { color: var(--bear); }
+    .kpi-value.amber { color: var(--amber); }
+
+    /* ── GRID ── */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+    .grid-60-40 { display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; margin-bottom: 16px; }
+    .grid-40-60 { display: grid; grid-template-columns: 1fr 1.5fr; gap: 16px; margin-bottom: 16px; }
+    .span-2 { grid-column: 1 / -1; }
+
+    /* ── PANEL ── */
+    .panel {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      padding: 20px;
+      position: relative;
+    }
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .panel-title {
+      font-family: var(--mono);
+      font-size: 9px;
+      font-weight: 600;
+      color: var(--text2);
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+    .panel-badge {
+      font-family: var(--mono);
+      font-size: 9px;
+      color: var(--text3);
+      letter-spacing: 0.08em;
+      border: 1px solid var(--border2);
+      padding: 2px 7px;
+    }
+
+    /* ── LAYER ROWS ── */
+    .layer-row {
+      display: grid;
+      grid-template-columns: 140px 60px 1fr 80px;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .layer-row:last-child { border-bottom: none; }
+    .layer-name {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text);
+    }
+    .layer-score {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+      text-align: center;
+    }
+    .layer-bar-wrap { position: relative; height: 6px; background: var(--bg4); overflow: hidden; }
+    .layer-bar {
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      transition: width 0.8s ease;
+    }
+    .layer-status {
+      font-family: var(--mono);
+      font-size: 9px;
+      color: var(--text2);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      text-align: right;
+    }
+
+    /* ── SIGNAL TABLE ── */
+    .sig-table { width: 100%; border-collapse: collapse; }
+    .sig-table th {
+      font-family: var(--mono);
+      font-size: 9px;
+      font-weight: 600;
+      color: var(--text3);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    .sig-table td {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+      color: var(--text);
+    }
+    .sig-table tr:last-child td { border-bottom: none; }
+    .sig-table tr:hover td { background: var(--bg3); }
+    .score-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px; height: 28px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .chip-bull { background: var(--bull-dim); color: var(--bull); border: 1px solid rgba(46,204,113,0.25); }
+    .chip-bear { background: var(--bear-dim); color: var(--bear); border: 1px solid rgba(231,76,60,0.25); }
+    .chip-neut { background: var(--bg4); color: var(--neut); border: 1px solid var(--border2); }
+
+    .spark-cell { width: 140px; }
+    .spark-cell svg polyline { fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+
+    /* ── WHEEL ── */
+    .wheel-wrap { display: flex; justify-content: center; padding: 16px 0; }
+    .regime-wheel { position: relative; width: 260px; height: 260px; }
+    .wheel-bg {
+      position: absolute;
+      inset: 20px;
+      border-radius: 50%;
+      border: 1px solid var(--border2);
+      background: radial-gradient(circle at center, var(--bg3) 0 40%, var(--bg2) 41%);
+    }
+    .wheel-core {
+      position: absolute;
+      left: 50%; top: 50%;
+      transform: translate(-50%, -50%);
+      width: 90px; height: 90px;
+      border-radius: 50%;
+      background: var(--amber-dim);
+      border: 1px solid var(--amber2);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 8px;
+    }
+    .wheel-core span {
+      font-family: var(--mono);
+      font-size: 8px;
+      color: var(--amber);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    .wheel-core strong {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: #fff;
+      line-height: 1.2;
+      margin-top: 3px;
+    }
+    .wheel-node {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      font-family: var(--mono);
+      font-size: 8px;
+      font-weight: 600;
+      color: var(--text3);
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      padding: 4px 6px;
+      text-align: center;
+      white-space: nowrap;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      transition: all 0.2s;
+    }
+    .wheel-node.active {
+      color: var(--amber);
+      border-color: var(--amber2);
+      background: var(--amber-dim);
+      box-shadow: 0 0 12px rgba(245,166,35,0.15);
+      z-index: 1;
+    }
+
+    /* ── PROB BARS ── */
+    .prob-row {
+      display: grid;
+      grid-template-columns: 150px 1fr 40px;
+      align-items: center;
+      gap: 10px;
+      margin: 7px 0;
+    }
+    .prob-label { font-family: var(--mono); font-size: 11px; color: var(--text2); }
+    .prob-label.active { color: var(--amber); }
+    .prob-track { height: 4px; background: var(--bg4); overflow: hidden; position: relative; }
+    .prob-fill { height: 100%; background: var(--amber); transition: width 0.8s ease; }
+    .prob-fill.leader { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+    .prob-value { font-family: var(--mono); font-size: 11px; color: var(--text2); text-align: right; }
+    .prob-value.active { color: var(--amber); }
+
+    /* ── HEATMAP ── */
+    .hm-controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .hm-controls label {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text2);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .hm-controls select, .hm-controls button {
+      font-family: var(--mono);
+      font-size: 11px;
+      background: var(--bg3);
+      border: 1px solid var(--border2);
+      color: var(--text);
+      padding: 5px 8px;
+      cursor: pointer;
+      outline: none;
+    }
+    .hm-controls select:focus, .hm-controls button:hover {
+      border-color: var(--amber2);
+    }
+    .hm-legend {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 12px;
+    }
+    .hm-legend span {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text2);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .hm-legend i {
+      display: inline-block;
+      width: 10px; height: 10px;
+      border: 1px solid rgba(255,255,255,0.05);
+    }
+    .heatmap { display: grid; grid-template-columns: 130px 1fr; gap: 6px 10px; align-items: center; }
+    .heatmap-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text2);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .heatmap-label.muted { color: var(--text3); }
+    .heatmap-cells {
+      display: grid;
+      grid-template-columns: repeat(25, 1fr);
+      gap: 2px;
+    }
+    .heatmap-date {
+      font-family: var(--mono);
+      font-size: 8px;
+      color: var(--text3);
+      text-align: center;
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      height: 36px;
+      white-space: nowrap;
+    }
+    .heatmap-cell {
+      height: 16px;
+      border: 1px solid rgba(0,0,0,0.2);
+      cursor: crosshair;
+      transition: filter 0.15s;
+    }
+    .heatmap-cell:hover { filter: brightness(1.4); outline: 1px solid rgba(245,166,35,0.5); }
+    .heatmap-cell.is-selected { outline: 1px solid var(--amber); }
+    .is-hidden { display: none !important; }
+
+    .drilldown {
+      margin-top: 12px;
+      padding: 12px;
+      background: var(--bg3);
+      border-left: 2px solid var(--amber);
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text2);
+      min-height: 36px;
+    }
+    .drilldown strong { color: var(--amber); }
+
+    /* ── SCENARIO ── */
+    .scenario-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .scenario-control {
+      padding: 10px;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+    }
+    .scenario-control label {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text2);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .scenario-control label span { color: var(--amber); font-weight: 600; }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--amber);
+      cursor: pointer;
+    }
+    .scenario-note {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--amber);
+      padding: 10px;
+      background: var(--amber-glow);
+      border-left: 2px solid var(--amber2);
+    }
+
+    /* ── BACKTEST ── */
+    .bt-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--border); margin-bottom: 16px; }
+    .bt-kpi { background: var(--bg3); padding: 14px; }
+    .bt-kpi-label { font-family: var(--mono); font-size: 9px; color: var(--text3); letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 4px; }
+    .bt-kpi-value { font-family: var(--mono); font-size: 18px; font-weight: 500; color: var(--text); }
+
+    /* ── GENERIC TABLE ── */
+    .data-table { width: 100%; border-collapse: collapse; }
+    .data-table th {
+      font-family: var(--mono);
+      font-size: 9px;
+      font-weight: 600;
+      color: var(--text3);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      background: var(--bg3);
+    }
+    .data-table td {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text2);
+      vertical-align: top;
+    }
+    .data-table tr:last-child td { border-bottom: none; }
+    .data-table tr:hover td { background: var(--bg3); }
+    .data-table td:first-child { color: var(--text); }
+    .td-bull { color: var(--bull) !important; }
+    .td-bear { color: var(--bear) !important; }
+    .td-amber { color: var(--amber) !important; }
+    .td-neut { color: var(--neut) !important; }
+
+    /* ── HISTORY ANALOG ── */
+    .analog-bar-wrap { height: 4px; background: var(--bg4); margin-top: 6px; overflow: hidden; }
+    .analog-bar { height: 100%; background: linear-gradient(to right, var(--amber2), var(--amber)); }
+
+    /* ── SOURCE STATUS ── */
+    .source-list { list-style: none; }
+    .source-list li {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text2);
+      padding: 6px 0;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      gap: 8px;
+    }
+    .source-list li:last-child { border-bottom: none; }
+    .source-list li strong { color: var(--text3); min-width: 220px; flex-shrink: 0; }
+    .source-list li span { color: var(--text); word-break: break-all; }
+
+    /* ── DISCLAIMER ── */
+    .disclaimer {
+      border: 1px solid var(--border);
+      background: var(--bg2);
+      padding: 16px;
+      margin-top: 16px;
+    }
+    .disclaimer-title {
+      font-family: var(--mono);
+      font-size: 9px;
+      color: var(--text3);
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    .disclaimer ul { list-style: none; }
+    .disclaimer ul li {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text3);
+      padding: 4px 0;
+      padding-left: 14px;
+      position: relative;
+    }
+    .disclaimer ul li::before {
+      content: '//';
+      position: absolute;
+      left: 0;
+      color: var(--text3);
+      font-size: 10px;
+    }
+
+    /* ── SECTION HEADER ── */
+    .section-hdr {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 32px 0 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .section-hdr-num {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text3);
+      border: 1px solid var(--border2);
+      padding: 2px 7px;
+    }
+    .section-hdr-title {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--amber);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    .section-hdr-line {
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* ── DETAILS / ACCORDION ── */
+    details { margin-bottom: 8px; }
+    details summary {
+      list-style: none;
+      cursor: pointer;
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text2);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 12px 16px;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      transition: border-color 0.2s;
+    }
+    details summary:hover { border-color: var(--amber2); color: var(--amber); }
+    details summary::-webkit-details-marker { display: none; }
+    details summary::after { content: '+ EXPAND'; font-size: 9px; color: var(--text3); }
+    details[open] summary::after { content: '− COLLAPSE'; }
+    details[open] summary { border-color: var(--amber2); color: var(--amber); }
+    .details-body { padding: 16px; background: var(--bg2); border: 1px solid var(--border); border-top: none; }
+
+    /* ── FOOT ── */
+    .footer {
+      margin-top: 48px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .footer-left { font-family: var(--mono); font-size: 10px; color: var(--text3); }
+    .footer-right { font-family: var(--mono); font-size: 10px; color: var(--text3); }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 900px) {
+      .kpi-row { grid-template-columns: repeat(2, 1fr); }
+      .grid-2, .grid-60-40, .grid-40-60 { grid-template-columns: 1fr; }
+      .hero { grid-template-columns: 1fr; }
+      .hero-score-block { text-align: left; }
+      .bt-kpis { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 600px) {
+      .kpi-row { grid-template-columns: 1fr 1fr; }
+      .topbar-right { display: none; }
+    }
+
+    /* ── ENTRY ANIMATION ── */
+    .panel { animation: fadeUp 0.4s ease both; }
+    .panel:nth-child(1) { animation-delay: 0.05s; }
+    .panel:nth-child(2) { animation-delay: 0.1s; }
+    .panel:nth-child(3) { animation-delay: 0.15s; }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <!-- ═══════════════ TOPBAR ═══════════════ -->
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="topbar-logo">⬡ On-Chain Intel</div>
+      <div class="topbar-title">BTC · MARKET REGIME ENGINE · DUNE v2</div>
+    </div>
+    <div class="topbar-right">
+      <div class="topbar-stat">Generated <span>2026-12-04 14:35 UTC</span></div>
+      <div class="topbar-stat">Source <span>DEMO LIVE</span></div>
+      <div class="topbar-stat">Dune Exec <span>n/a</span></div>
+      <div class="live-dot">LIVE</div>
+    </div>
+  </div>
+
+  <!-- ═══════════════ HERO ═══════════════ -->
+  <div class="hero">
+    <div>
+      <div class="hero-eyebrow">// Market Regime Classification · 2026-12-04</div>
+      <div class="hero-regime">Early<br><em>Rotation</em></div>
+      <div class="hero-meta">
+        <span>Regime · <span>Early Risk-On</span></span>
+        <span>Analog · <span>2019 Bear Recovery</span></span>
+        <span>Similarity · <span>85.6%</span></span>
+        <span>Data Freshness · <span style="color:var(--bull)">FRESH (0 days old)</span></span>
+      </div>
+    </div>
+    <div class="hero-score-block">
+      <div class="hero-score-num">+1</div>
+      <div class="hero-score-label">ON-CHAIN SCORE / +5</div>
+      <div class="hero-conviction">Medium CONFIDENCE · 62.8%</div>
+    </div>
+  </div>
+
+  <!-- ═══════════════ KPI ROW ═══════════════ -->
+  <div class="kpi-row">
+<div class="kpi">
+          <div class="kpi-label">SOPR · 7D MA</div>
+          <div class="kpi-value bear">0.966</div>
+          <div class="kpi-sub">Capitulation / realized losses</div>
+        </div>
+<div class="kpi">
+          <div class="kpi-label">RHODL Ratio</div>
+          <div class="kpi-value bull">599</div>
+          <div class="kpi-sub">Long-horizon accumulation zone</div>
+        </div>
+<div class="kpi">
+          <div class="kpi-label">Exchange Net Flow</div>
+          <div class="kpi-value ">+5,018 BTC</div>
+          <div class="kpi-sub">Balanced exchange pressure</div>
+        </div>
+<div class="kpi">
+          <div class="kpi-label">LTH / STH</div>
+          <div class="kpi-value ">-0.43%</div>
+          <div class="kpi-sub">Holder rotation is neutral</div>
+        </div>
+<div class="kpi">
+          <div class="kpi-label">Puell Multiple</div>
+          <div class="kpi-value bull">0.594</div>
+          <div class="kpi-sub">Miner revenue stress / undervaluation</div>
+        </div>
+  </div>
+
+  <!-- ═══════════════ S1: REGIME ENGINE ═══════════════ -->
+  <div class="section-hdr">
+    <div class="section-hdr-num">01</div>
+    <div class="section-hdr-title">Market Regime Engine</div>
+    <div class="section-hdr-line"></div>
+  </div>
+
+  <div class="grid-40-60">
+
+    <!-- Wheel + Layer Scores -->
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">Regime Ontology Wheel</div>
+        <div class="panel-badge">7-STATE</div>
+      </div>
+      <div class="wheel-wrap">
+        
+    
+    
+    
+    
+    
+    
+    
+    <div class="regime-wheel">
+      <div class="wheel-bg"></div>
+      <div class="wheel-core">
+        <span>Current</span>
+        <strong>Early Rotation</strong>
+      </div>
+      <div class="wheel-node" style="left:140.0px; top:36.0px;" title="Liquidity Expansion">Liquidity<br>Expansion</div><div class="wheel-node" style="left:221.3px; top:75.2px;" title="BTC-Led Risk-On">BTC-Led<br>Risk-On</div><div class="wheel-node active" style="left:241.4px; top:163.1px;" title="Early Rotation">Early<br>Rotation</div><div class="wheel-node" style="left:185.1px; top:233.7px;" title="Narrative Expansion">Narrative<br>Expansion</div><div class="wheel-node" style="left:94.9px; top:233.7px;" title="Exhaustion">Exhaustion</div><div class="wheel-node" style="left:38.6px; top:163.1px;" title="Transition">Transition</div><div class="wheel-node" style="left:58.7px; top:75.2px;" title="Compression">Compression</div>
+    </div>
+    
+      </div>
+      <div style="margin-top: 14px; padding: 10px; background: var(--bg3); border-left: 2px solid var(--amber2);">
+        <div style="font-family:var(--mono); font-size:10px; color:var(--text3); letter-spacing:0.1em; margin-bottom:4px;">CLOSEST ANALOG</div>
+        <div style="font-family:var(--mono); font-size:12px; color:var(--amber);">2019 Bear Recovery · 85.6% similarity</div>
+        <div style="font-family:var(--mono); font-size:11px; color:var(--text2); margin-top:3px;">Post-capitulation recovery with improving on-chain structure before broad liquidity confirmation.</div>
+      </div>
+    </div>
+
+    <!-- Regime probabilities + scenario engine -->
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">Regime Probability Distribution</div>
+        <div class="panel-badge">INTERACTIVE</div>
+      </div>
+
+      <div class="prob-row">
+          <div class="prob-label active">Transition</div>
+          <div class="prob-track"><div class="prob-fill leader" data-prob-bar="Transition" data-base="53" style="width:53%"></div></div>
+          <div class="prob-value active" data-prob-value="Transition">53%</div>
+        </div>
+<div class="prob-row">
+          <div class="prob-label">Narrative Expansion</div>
+          <div class="prob-track"><div class="prob-fill" data-prob-bar="Narrative Expansion" data-base="40" style="width:40%"></div></div>
+          <div class="prob-value" data-prob-value="Narrative Expansion">40%</div>
+        </div>
+<div class="prob-row">
+          <div class="prob-label">BTC-Led Risk-On</div>
+          <div class="prob-track"><div class="prob-fill" data-prob-bar="BTC-Led Risk-On" data-base="39" style="width:39%"></div></div>
+          <div class="prob-value" data-prob-value="BTC-Led Risk-On">39%</div>
+        </div>
+<div class="prob-row">
+          <div class="prob-label">Early Rotation</div>
+          <div class="prob-track"><div class="prob-fill" data-prob-bar="Early Rotation" data-base="38" style="width:38%"></div></div>
+          <div class="prob-value" data-prob-value="Early Rotation">38%</div>
+        </div>
+<div class="prob-row">
+          <div class="prob-label">Liquidity Expansion</div>
+          <div class="prob-track"><div class="prob-fill" data-prob-bar="Liquidity Expansion" data-base="35" style="width:35%"></div></div>
+          <div class="prob-value" data-prob-value="Liquidity Expansion">35%</div>
+        </div>
+<div class="prob-row">
+          <div class="prob-label">Exhaustion</div>
+          <div class="prob-track"><div class="prob-fill" data-prob-bar="Exhaustion" data-base="26" style="width:26%"></div></div>
+          <div class="prob-value" data-prob-value="Exhaustion">26%</div>
+        </div>
+<div class="prob-row">
+          <div class="prob-label">Compression</div>
+          <div class="prob-track"><div class="prob-fill" data-prob-bar="Compression" data-base="26" style="width:26%"></div></div>
+          <div class="prob-value" data-prob-value="Compression">26%</div>
+        </div>
+
+      <div style="margin: 16px 0 10px; border-top: 1px solid var(--border); padding-top: 14px;">
+        <div class="panel-title" style="margin-bottom:10px;">SCENARIO ENGINE — ADJUST ASSUMPTIONS</div>
+        <div class="scenario-grid" id="scenarioEngine">
+          <div class="scenario-control">
+            <label>BTC Dominance <span id="btcDominanceValue">54%</span></label>
+            <input type="range" min="45" max="65" value="54" id="btcDominanceSlider">
+          </div>
+          <div class="scenario-control">
+            <label>Stablecoin Growth <span id="stableGrowthValue">0%</span></label>
+            <input type="range" min="-5" max="8" value="0" id="stableGrowthSlider">
+          </div>
+          <div class="scenario-control">
+            <label>Macro Impulse <span id="macroImpulseValue">0</span></label>
+            <input type="range" min="-2" max="2" value="0" id="macroImpulseSlider">
+          </div>
+          <div class="scenario-control">
+            <label>Narrative Strength <span id="narrativeImpulseValue">0</span></label>
+            <input type="range" min="-2" max="2" value="0" id="narrativeImpulseSlider">
+          </div>
+        </div>
+        <div class="scenario-note" id="scenarioRead">// Adjust sliders to model regime-transition pressure.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Layer scores -->
+  <div class="panel" style="margin-bottom:16px;">
+    <div class="panel-head">
+      <div class="panel-title">Four-Layer Engine · Composite Breakdown</div>
+      <div class="panel-badge">AGG SCORE +0.20</div>
+    </div>
+    <div class="layer-row">
+              <div class="layer-name">Macro Liquidity</div>
+              <div class="layer-score td-neut">+0/+0</div>
+              <div class="layer-bar-wrap"><div class="layer-bar" style="width:50%; background:var(--neut);"></div></div>
+              <div class="layer-status td-neut">Unavailable</div>
+            </div>
+<div class="layer-row">
+              <div class="layer-name">Capital Flow</div>
+              <div class="layer-score td-neut">+0/+0</div>
+              <div class="layer-bar-wrap"><div class="layer-bar" style="width:50%; background:var(--neut);"></div></div>
+              <div class="layer-status td-neut">Unavailable</div>
+            </div>
+<div class="layer-row">
+              <div class="layer-name">On-chain</div>
+              <div class="layer-score td-bull">+1/+5</div>
+              <div class="layer-bar-wrap"><div class="layer-bar" style="width:60%; background:var(--bull);"></div></div>
+              <div class="layer-status td-bull">Bullish</div>
+            </div>
+<div class="layer-row">
+              <div class="layer-name">Narrative Strength</div>
+              <div class="layer-score td-neut">+0/+0</div>
+              <div class="layer-bar-wrap"><div class="layer-bar" style="width:50%; background:var(--neut);"></div></div>
+              <div class="layer-status td-neut">Unavailable</div>
+            </div>
+  </div>
+
+  <!-- ═══════════════ S2: SIGNAL HEATMAP ═══════════════ -->
+  <div class="section-hdr">
+    <div class="section-hdr-num">02</div>
+    <div class="section-hdr-title">Signal Heatmap · 25-Day Window</div>
+    <div class="section-hdr-line"></div>
+  </div>
+
+  <div class="panel" style="margin-bottom:16px; overflow-x:auto;">
+    <div class="panel-head">
+      <div class="panel-title">Indicator Signal Grid</div>
+      <div class="panel-badge">CLICKABLE</div>
+    </div>
+
+    
+    
+    
+    
+    
+    
+    
+    <div class="hm-controls">
+      <label>Timeframe
+        <select id="heatmapTimeframe">
+          <option value="25" selected>25D</option>
+          <option value="14">14D</option>
+          <option value="7">7D</option>
+        </select>
+      </label>
+      <label>Signal
+        <select id="heatmapSignal">
+          <option value="all" selected>All signals</option>
+          <option value="market-state">Market State</option><option value="total-score">Total Score</option><option value="sopr">SOPR</option><option value="rhodl">RHODL</option><option value="exchange-flow">Exchange Flow</option><option value="lth-sth">LTH/STH</option><option value="miner">Miner</option>
+        </select>
+      </label>
+      <button type="button" id="resetHeatmap">RESET</button>
+    </div>
+    <div class="hm-legend">
+      <span><i style="background:#2ecc71;"></i>Bullish</span>
+      <span><i style="background:#4a6280;"></i>Neutral</span>
+      <span><i style="background:#f39c12;"></i>Caution</span>
+      <span><i style="background:#e74c3c;"></i>Bearish</span>
+      <span><i style="background:#1a2230;"></i>N/A</span>
+    </div>
+    <div class="heatmap" style="min-width:600px;">
+      <div class="heatmap-label muted">Date</div>
+      <div class="heatmap-cells"><div class="heatmap-date" data-day="0">11-10</div><div class="heatmap-date" data-day="1">11-11</div><div class="heatmap-date" data-day="2">11-12</div><div class="heatmap-date" data-day="3">11-13</div><div class="heatmap-date" data-day="4">11-14</div><div class="heatmap-date" data-day="5">11-15</div><div class="heatmap-date" data-day="6">11-16</div><div class="heatmap-date" data-day="7">11-17</div><div class="heatmap-date" data-day="8">11-18</div><div class="heatmap-date" data-day="9">11-19</div><div class="heatmap-date" data-day="10">11-20</div><div class="heatmap-date" data-day="11">11-21</div><div class="heatmap-date" data-day="12">11-22</div><div class="heatmap-date" data-day="13">11-23</div><div class="heatmap-date" data-day="14">11-24</div><div class="heatmap-date" data-day="15">11-25</div><div class="heatmap-date" data-day="16">11-26</div><div class="heatmap-date" data-day="17">11-27</div><div class="heatmap-date" data-day="18">11-28</div><div class="heatmap-date" data-day="19">11-29</div><div class="heatmap-date" data-day="20">11-30</div><div class="heatmap-date" data-day="21">12-01</div><div class="heatmap-date" data-day="22">12-02</div><div class="heatmap-date" data-day="23">12-03</div><div class="heatmap-date" data-day="24">12-04</div></div>
+      <div class="heatmap-label" data-row-label="market-state">Market State</div><div class="heatmap-cells" data-row-cells="market-state"><div class="heatmap-cell" style="background:#84cc16" data-day="0" data-row="market-state" data-label="Market State" data-date="2026-11-10" data-value="MILD BULLISH" title="2026-11-10 | Market State: MILD BULLISH"></div><div class="heatmap-cell" style="background:#84cc16" data-day="1" data-row="market-state" data-label="Market State" data-date="2026-11-11" data-value="MILD BULLISH" title="2026-11-11 | Market State: MILD BULLISH"></div><div class="heatmap-cell" style="background:#84cc16" data-day="2" data-row="market-state" data-label="Market State" data-date="2026-11-12" data-value="MILD BULLISH" title="2026-11-12 | Market State: MILD BULLISH"></div><div class="heatmap-cell" style="background:#84cc16" data-day="3" data-row="market-state" data-label="Market State" data-date="2026-11-13" data-value="MILD BULLISH" title="2026-11-13 | Market State: MILD BULLISH"></div><div class="heatmap-cell" style="background:#4a6280" data-day="4" data-row="market-state" data-label="Market State" data-date="2026-11-14" data-value="NEUTRAL / SIDEWAYS" title="2026-11-14 | Market State: NEUTRAL / SIDEWAYS"></div><div class="heatmap-cell" style="background:#4a6280" data-day="5" data-row="market-state" data-label="Market State" data-date="2026-11-15" data-value="NEUTRAL / SIDEWAYS" title="2026-11-15 | Market State: NEUTRAL / SIDEWAYS"></div><div class="heatmap-cell" style="background:#84cc16" data-day="6" data-row="market-state" data-label="Market State" data-date="2026-11-16" data-value="MILD BULLISH" title="2026-11-16 | Market State: MILD BULLISH"></div><div class="heatmap-cell" style="background:#4a6280" data-day="7" data-row="market-state" data-label="Market State" data-date="2026-11-17" data-value="NEUTRAL / SIDEWAYS" title="2026-11-17 | Market State: NEUTRAL / SIDEWAYS"></div><div class="heatmap-cell" style="background:#4a6280" data-day="8" data-row="market-state" data-label="Market State" data-date="2026-11-18" data-value="NEUTRAL / SIDEWAYS" title="2026-11-18 | Market State: NEUTRAL / SIDEWAYS"></div><div class="heatmap-cell" style="background:#4a6280" data-day="9" data-row="market-state" data-label="Market State" data-date="2026-11-19" data-value="NEUTRAL / SIDEWAYS" title="2026-11-19 | Market State: NEUTRAL / SIDEWAYS"></div><div class="heatmap-cell" style="background:#4a6280" data-day="10" data-row="market-state" data-label="Market State" data-date="2026-11-20" data-value="NEUTRAL / SIDEWAYS" title="2026-11-20 | Market State: NEUTRAL / SIDEWAYS"></div><div class="heatmap-cell" style="background:#4a6280" data-day="11" data-row="market-state" data-label="Market State" data-date="2026-11-21" data-value="NEUTRAL / SIDEWAYS" title="2026-11-21 | Market State: NEUTRAL / SIDEWAYS"></div><div class="heatmap-cell" style="background:#4a6280" data-day="12" data-row="market-state" data-label="Market State" data-date="2026-11-22" data-value="NEUTRAL / SIDEWAYS" title="2026-11-22 | Market State: NEUTRAL / SIDEWAYS"></div><div class="heatmap-cell" style="background:#4a6280" data-day="13" data-row="market-state" data-label="Market State" data-date="2026-11-23" data-value="NEUTRAL / SIDEWAYS" title="2026-11-23 | Market State: NEUTRAL / SIDEWAYS"></div><div class="heatmap-cell" style="background:#4a6280" data-day="14" data-row="market-state" data-label="Market State" data-date="2026-11-24" data-value="NEUTRAL / SIDEWAYS" title="2026-11-24 | Market State: NEUTRAL / SIDEWAYS"></div><div class="heatmap-cell" style="background:#4a6280" data-day="15" data-row="market-state" data-label="Market State" data-date="2026-11-25" data-value="NEUTRAL / SIDEWAYS" title="2026-11-25 | Market State: NEUTRAL / SIDEWAYS"></div><div class="heatmap-cell" style="background:#e74c3c" data-day="16" data-row="market-state" data-label="Market State" data-date="2026-11-26" data-value="CAUTION / MILD BEARISH" title="2026-11-26 | Market State: CAUTION / MILD BEARISH"></div><div class="heatmap-cell" style="background:#e74c3c" data-day="17" data-row="market-state" data-label="Market State" data-date="2026-11-27" data-value="CAUTION / MILD BEARISH" title="2026-11-27 | Market State: CAUTION / MILD BEARISH"></div><div class="heatmap-cell" style="background:#e74c3c" data-day="18" data-row="market-state" data-label="Market State" data-date="2026-11-28" data-value="CAUTION / MILD BEARISH" title="2026-11-28 | Market State: CAUTION / MILD BEARISH"></div><div class="heatmap-cell" style="background:#e74c3c" data-day="19" data-row="market-state" data-label="Market State" data-date="2026-11-29" data-value="CAUTION / MILD BEARISH" title="2026-11-29 | Market State: CAUTION / MILD BEARISH"></div><div class="heatmap-cell" style="background:#e74c3c" data-day="20" data-row="market-state" data-label="Market State" data-date="2026-11-30" data-value="CAUTION / MILD BEARISH" title="2026-11-30 | Market State: CAUTION / MILD BEARISH"></div><div class="heatmap-cell" style="background:#84cc16" data-day="21" data-row="market-state" data-label="Market State" data-date="2026-12-01" data-value="MILD BULLISH" title="2026-12-01 | Market State: MILD BULLISH"></div><div class="heatmap-cell" style="background:#4a6280" data-day="22" data-row="market-state" data-label="Market State" data-date="2026-12-02" data-value="NEUTRAL / SIDEWAYS" title="2026-12-02 | Market State: NEUTRAL / SIDEWAYS"></div><div class="heatmap-cell" style="background:#84cc16" data-day="23" data-row="market-state" data-label="Market State" data-date="2026-12-03" data-value="MILD BULLISH" title="2026-12-03 | Market State: MILD BULLISH"></div><div class="heatmap-cell" style="background:#84cc16" data-day="24" data-row="market-state" data-label="Market State" data-date="2026-12-04" data-value="MILD BULLISH" title="2026-12-04 | Market State: MILD BULLISH"></div></div><div class="heatmap-label" data-row-label="total-score">Total Score</div><div class="heatmap-cells" data-row-cells="total-score"><div class="heatmap-cell" style="background:#84cc16" data-day="0" data-row="total-score" data-label="Total Score" data-date="2026-11-10" data-value="+0.20" title="2026-11-10 | Total Score: +0.20"></div><div class="heatmap-cell" style="background:#84cc16" data-day="1" data-row="total-score" data-label="Total Score" data-date="2026-11-11" data-value="+0.20" title="2026-11-11 | Total Score: +0.20"></div><div class="heatmap-cell" style="background:#84cc16" data-day="2" data-row="total-score" data-label="Total Score" data-date="2026-11-12" data-value="+0.20" title="2026-11-12 | Total Score: +0.20"></div><div class="heatmap-cell" style="background:#84cc16" data-day="3" data-row="total-score" data-label="Total Score" data-date="2026-11-13" data-value="+0.20" title="2026-11-13 | Total Score: +0.20"></div><div class="heatmap-cell" style="background:#4a6280" data-day="4" data-row="total-score" data-label="Total Score" data-date="2026-11-14" data-value="+0.00" title="2026-11-14 | Total Score: +0.00"></div><div class="heatmap-cell" style="background:#4a6280" data-day="5" data-row="total-score" data-label="Total Score" data-date="2026-11-15" data-value="+0.00" title="2026-11-15 | Total Score: +0.00"></div><div class="heatmap-cell" style="background:#84cc16" data-day="6" data-row="total-score" data-label="Total Score" data-date="2026-11-16" data-value="+0.20" title="2026-11-16 | Total Score: +0.20"></div><div class="heatmap-cell" style="background:#4a6280" data-day="7" data-row="total-score" data-label="Total Score" data-date="2026-11-17" data-value="+0.00" title="2026-11-17 | Total Score: +0.00"></div><div class="heatmap-cell" style="background:#4a6280" data-day="8" data-row="total-score" data-label="Total Score" data-date="2026-11-18" data-value="+0.00" title="2026-11-18 | Total Score: +0.00"></div><div class="heatmap-cell" style="background:#4a6280" data-day="9" data-row="total-score" data-label="Total Score" data-date="2026-11-19" data-value="+0.00" title="2026-11-19 | Total Score: +0.00"></div><div class="heatmap-cell" style="background:#4a6280" data-day="10" data-row="total-score" data-label="Total Score" data-date="2026-11-20" data-value="+0.00" title="2026-11-20 | Total Score: +0.00"></div><div class="heatmap-cell" style="background:#4a6280" data-day="11" data-row="total-score" data-label="Total Score" data-date="2026-11-21" data-value="+0.00" title="2026-11-21 | Total Score: +0.00"></div><div class="heatmap-cell" style="background:#4a6280" data-day="12" data-row="total-score" data-label="Total Score" data-date="2026-11-22" data-value="+0.00" title="2026-11-22 | Total Score: +0.00"></div><div class="heatmap-cell" style="background:#4a6280" data-day="13" data-row="total-score" data-label="Total Score" data-date="2026-11-23" data-value="+0.00" title="2026-11-23 | Total Score: +0.00"></div><div class="heatmap-cell" style="background:#4a6280" data-day="14" data-row="total-score" data-label="Total Score" data-date="2026-11-24" data-value="+0.00" title="2026-11-24 | Total Score: +0.00"></div><div class="heatmap-cell" style="background:#4a6280" data-day="15" data-row="total-score" data-label="Total Score" data-date="2026-11-25" data-value="+0.00" title="2026-11-25 | Total Score: +0.00"></div><div class="heatmap-cell" style="background:#f39c12" data-day="16" data-row="total-score" data-label="Total Score" data-date="2026-11-26" data-value="-0.20" title="2026-11-26 | Total Score: -0.20"></div><div class="heatmap-cell" style="background:#f39c12" data-day="17" data-row="total-score" data-label="Total Score" data-date="2026-11-27" data-value="-0.20" title="2026-11-27 | Total Score: -0.20"></div><div class="heatmap-cell" style="background:#f39c12" data-day="18" data-row="total-score" data-label="Total Score" data-date="2026-11-28" data-value="-0.20" title="2026-11-28 | Total Score: -0.20"></div><div class="heatmap-cell" style="background:#f39c12" data-day="19" data-row="total-score" data-label="Total Score" data-date="2026-11-29" data-value="-0.20" title="2026-11-29 | Total Score: -0.20"></div><div class="heatmap-cell" style="background:#f39c12" data-day="20" data-row="total-score" data-label="Total Score" data-date="2026-11-30" data-value="-0.20" title="2026-11-30 | Total Score: -0.20"></div><div class="heatmap-cell" style="background:#84cc16" data-day="21" data-row="total-score" data-label="Total Score" data-date="2026-12-01" data-value="+0.20" title="2026-12-01 | Total Score: +0.20"></div><div class="heatmap-cell" style="background:#4a6280" data-day="22" data-row="total-score" data-label="Total Score" data-date="2026-12-02" data-value="+0.00" title="2026-12-02 | Total Score: +0.00"></div><div class="heatmap-cell" style="background:#84cc16" data-day="23" data-row="total-score" data-label="Total Score" data-date="2026-12-03" data-value="+0.20" title="2026-12-03 | Total Score: +0.20"></div><div class="heatmap-cell" style="background:#84cc16" data-day="24" data-row="total-score" data-label="Total Score" data-date="2026-12-04" data-value="+0.20" title="2026-12-04 | Total Score: +0.20"></div></div><div class="heatmap-label" data-row-label="sopr">SOPR</div><div class="heatmap-cells" data-row-cells="sopr"><div class="heatmap-cell" style="background:#4a6280" data-day="0" data-row="sopr" data-label="SOPR" data-date="2026-11-10" data-value="NEUT" title="2026-11-10 | SOPR: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="1" data-row="sopr" data-label="SOPR" data-date="2026-11-11" data-value="NEUT" title="2026-11-11 | SOPR: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="2" data-row="sopr" data-label="SOPR" data-date="2026-11-12" data-value="NEUT" title="2026-11-12 | SOPR: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="3" data-row="sopr" data-label="SOPR" data-date="2026-11-13" data-value="NEUT" title="2026-11-13 | SOPR: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="4" data-row="sopr" data-label="SOPR" data-date="2026-11-14" data-value="NEUT" title="2026-11-14 | SOPR: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="5" data-row="sopr" data-label="SOPR" data-date="2026-11-15" data-value="NEUT" title="2026-11-15 | SOPR: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="6" data-row="sopr" data-label="SOPR" data-date="2026-11-16" data-value="NEUT" title="2026-11-16 | SOPR: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="7" data-row="sopr" data-label="SOPR" data-date="2026-11-17" data-value="NEUT" title="2026-11-17 | SOPR: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="8" data-row="sopr" data-label="SOPR" data-date="2026-11-18" data-value="NEUT" title="2026-11-18 | SOPR: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="9" data-row="sopr" data-label="SOPR" data-date="2026-11-19" data-value="NEUT" title="2026-11-19 | SOPR: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="10" data-row="sopr" data-label="SOPR" data-date="2026-11-20" data-value="NEUT" title="2026-11-20 | SOPR: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="11" data-row="sopr" data-label="SOPR" data-date="2026-11-21" data-value="NEUT" title="2026-11-21 | SOPR: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="12" data-row="sopr" data-label="SOPR" data-date="2026-11-22" data-value="NEUT" title="2026-11-22 | SOPR: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="13" data-row="sopr" data-label="SOPR" data-date="2026-11-23" data-value="NEUT" title="2026-11-23 | SOPR: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="14" data-row="sopr" data-label="SOPR" data-date="2026-11-24" data-value="NEUT" title="2026-11-24 | SOPR: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="15" data-row="sopr" data-label="SOPR" data-date="2026-11-25" data-value="NEUT" title="2026-11-25 | SOPR: NEUT"></div><div class="heatmap-cell" style="background:#e74c3c" data-day="16" data-row="sopr" data-label="SOPR" data-date="2026-11-26" data-value="BEAR" title="2026-11-26 | SOPR: BEAR"></div><div class="heatmap-cell" style="background:#e74c3c" data-day="17" data-row="sopr" data-label="SOPR" data-date="2026-11-27" data-value="BEAR" title="2026-11-27 | SOPR: BEAR"></div><div class="heatmap-cell" style="background:#e74c3c" data-day="18" data-row="sopr" data-label="SOPR" data-date="2026-11-28" data-value="BEAR" title="2026-11-28 | SOPR: BEAR"></div><div class="heatmap-cell" style="background:#e74c3c" data-day="19" data-row="sopr" data-label="SOPR" data-date="2026-11-29" data-value="BEAR" title="2026-11-29 | SOPR: BEAR"></div><div class="heatmap-cell" style="background:#e74c3c" data-day="20" data-row="sopr" data-label="SOPR" data-date="2026-11-30" data-value="BEAR" title="2026-11-30 | SOPR: BEAR"></div><div class="heatmap-cell" style="background:#e74c3c" data-day="21" data-row="sopr" data-label="SOPR" data-date="2026-12-01" data-value="BEAR" title="2026-12-01 | SOPR: BEAR"></div><div class="heatmap-cell" style="background:#e74c3c" data-day="22" data-row="sopr" data-label="SOPR" data-date="2026-12-02" data-value="BEAR" title="2026-12-02 | SOPR: BEAR"></div><div class="heatmap-cell" style="background:#e74c3c" data-day="23" data-row="sopr" data-label="SOPR" data-date="2026-12-03" data-value="BEAR" title="2026-12-03 | SOPR: BEAR"></div><div class="heatmap-cell" style="background:#e74c3c" data-day="24" data-row="sopr" data-label="SOPR" data-date="2026-12-04" data-value="BEAR" title="2026-12-04 | SOPR: BEAR"></div></div><div class="heatmap-label" data-row-label="rhodl">RHODL</div><div class="heatmap-cells" data-row-cells="rhodl"><div class="heatmap-cell" style="background:#4a6280" data-day="0" data-row="rhodl" data-label="RHODL" data-date="2026-11-10" data-value="NEUT" title="2026-11-10 | RHODL: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="1" data-row="rhodl" data-label="RHODL" data-date="2026-11-11" data-value="NEUT" title="2026-11-11 | RHODL: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="2" data-row="rhodl" data-label="RHODL" data-date="2026-11-12" data-value="NEUT" title="2026-11-12 | RHODL: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="3" data-row="rhodl" data-label="RHODL" data-date="2026-11-13" data-value="NEUT" title="2026-11-13 | RHODL: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="4" data-row="rhodl" data-label="RHODL" data-date="2026-11-14" data-value="NEUT" title="2026-11-14 | RHODL: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="5" data-row="rhodl" data-label="RHODL" data-date="2026-11-15" data-value="NEUT" title="2026-11-15 | RHODL: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="6" data-row="rhodl" data-label="RHODL" data-date="2026-11-16" data-value="NEUT" title="2026-11-16 | RHODL: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="7" data-row="rhodl" data-label="RHODL" data-date="2026-11-17" data-value="NEUT" title="2026-11-17 | RHODL: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="8" data-row="rhodl" data-label="RHODL" data-date="2026-11-18" data-value="NEUT" title="2026-11-18 | RHODL: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="9" data-row="rhodl" data-label="RHODL" data-date="2026-11-19" data-value="NEUT" title="2026-11-19 | RHODL: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="10" data-row="rhodl" data-label="RHODL" data-date="2026-11-20" data-value="NEUT" title="2026-11-20 | RHODL: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="11" data-row="rhodl" data-label="RHODL" data-date="2026-11-21" data-value="NEUT" title="2026-11-21 | RHODL: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="12" data-row="rhodl" data-label="RHODL" data-date="2026-11-22" data-value="NEUT" title="2026-11-22 | RHODL: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="13" data-row="rhodl" data-label="RHODL" data-date="2026-11-23" data-value="NEUT" title="2026-11-23 | RHODL: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="14" data-row="rhodl" data-label="RHODL" data-date="2026-11-24" data-value="NEUT" title="2026-11-24 | RHODL: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="15" data-row="rhodl" data-label="RHODL" data-date="2026-11-25" data-value="NEUT" title="2026-11-25 | RHODL: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="16" data-row="rhodl" data-label="RHODL" data-date="2026-11-26" data-value="NEUT" title="2026-11-26 | RHODL: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="17" data-row="rhodl" data-label="RHODL" data-date="2026-11-27" data-value="NEUT" title="2026-11-27 | RHODL: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="18" data-row="rhodl" data-label="RHODL" data-date="2026-11-28" data-value="NEUT" title="2026-11-28 | RHODL: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="19" data-row="rhodl" data-label="RHODL" data-date="2026-11-29" data-value="NEUT" title="2026-11-29 | RHODL: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="20" data-row="rhodl" data-label="RHODL" data-date="2026-11-30" data-value="NEUT" title="2026-11-30 | RHODL: NEUT"></div><div class="heatmap-cell" style="background:#2ecc71" data-day="21" data-row="rhodl" data-label="RHODL" data-date="2026-12-01" data-value="BULL" title="2026-12-01 | RHODL: BULL"></div><div class="heatmap-cell" style="background:#2ecc71" data-day="22" data-row="rhodl" data-label="RHODL" data-date="2026-12-02" data-value="BULL" title="2026-12-02 | RHODL: BULL"></div><div class="heatmap-cell" style="background:#2ecc71" data-day="23" data-row="rhodl" data-label="RHODL" data-date="2026-12-03" data-value="BULL" title="2026-12-03 | RHODL: BULL"></div><div class="heatmap-cell" style="background:#2ecc71" data-day="24" data-row="rhodl" data-label="RHODL" data-date="2026-12-04" data-value="BULL" title="2026-12-04 | RHODL: BULL"></div></div><div class="heatmap-label" data-row-label="exchange-flow">Exchange Flow</div><div class="heatmap-cells" data-row-cells="exchange-flow"><div class="heatmap-cell" style="background:#4a6280" data-day="0" data-row="exchange-flow" data-label="Exchange Flow" data-date="2026-11-10" data-value="NEUT" title="2026-11-10 | Exchange Flow: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="1" data-row="exchange-flow" data-label="Exchange Flow" data-date="2026-11-11" data-value="NEUT" title="2026-11-11 | Exchange Flow: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="2" data-row="exchange-flow" data-label="Exchange Flow" data-date="2026-11-12" data-value="NEUT" title="2026-11-12 | Exchange Flow: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="3" data-row="exchange-flow" data-label="Exchange Flow" data-date="2026-11-13" data-value="NEUT" title="2026-11-13 | Exchange Flow: NEUT"></div><div class="heatmap-cell" style="background:#e74c3c" data-day="4" data-row="exchange-flow" data-label="Exchange Flow" data-date="2026-11-14" data-value="BEAR" title="2026-11-14 | Exchange Flow: BEAR"></div><div class="heatmap-cell" style="background:#e74c3c" data-day="5" data-row="exchange-flow" data-label="Exchange Flow" data-date="2026-11-15" data-value="BEAR" title="2026-11-15 | Exchange Flow: BEAR"></div><div class="heatmap-cell" style="background:#4a6280" data-day="6" data-row="exchange-flow" data-label="Exchange Flow" data-date="2026-11-16" data-value="NEUT" title="2026-11-16 | Exchange Flow: NEUT"></div><div class="heatmap-cell" style="background:#e74c3c" data-day="7" data-row="exchange-flow" data-label="Exchange Flow" data-date="2026-11-17" data-value="BEAR" title="2026-11-17 | Exchange Flow: BEAR"></div><div class="heatmap-cell" style="background:#e74c3c" data-day="8" data-row="exchange-flow" data-label="Exchange Flow" data-date="2026-11-18" data-value="BEAR" title="2026-11-18 | Exchange Flow: BEAR"></div><div class="heatmap-cell" style="background:#e74c3c" data-day="9" data-row="exchange-flow" data-label="Exchange Flow" data-date="2026-11-19" data-value="BEAR" title="2026-11-19 | Exchange Flow: BEAR"></div><div class="heatmap-cell" style="background:#e74c3c" data-day="10" data-row="exchange-flow" data-label="Exchange Flow" data-date="2026-11-20" data-value="BEAR" title="2026-11-20 | Exchange Flow: BEAR"></div><div class="heatmap-cell" style="background:#e74c3c" data-day="11" data-row="exchange-flow" data-label="Exchange Flow" data-date="2026-11-21" data-value="BEAR" title="2026-11-21 | Exchange Flow: BEAR"></div><div class="heatmap-cell" style="background:#e74c3c" data-day="12" data-row="exchange-flow" data-label="Exchange Flow" data-date="2026-11-22" data-value="BEAR" title="2026-11-22 | Exchange Flow: BEAR"></div><div class="heatmap-cell" style="background:#e74c3c" data-day="13" data-row="exchange-flow" data-label="Exchange Flow" data-date="2026-11-23" data-value="BEAR" title="2026-11-23 | Exchange Flow: BEAR"></div><div class="heatmap-cell" style="background:#e74c3c" data-day="14" data-row="exchange-flow" data-label="Exchange Flow" data-date="2026-11-24" data-value="BEAR" title="2026-11-24 | Exchange Flow: BEAR"></div><div class="heatmap-cell" style="background:#e74c3c" data-day="15" data-row="exchange-flow" data-label="Exchange Flow" data-date="2026-11-25" data-value="BEAR" title="2026-11-25 | Exchange Flow: BEAR"></div><div class="heatmap-cell" style="background:#e74c3c" data-day="16" data-row="exchange-flow" data-label="Exchange Flow" data-date="2026-11-26" data-value="BEAR" title="2026-11-26 | Exchange Flow: BEAR"></div><div class="heatmap-cell" style="background:#e74c3c" data-day="17" data-row="exchange-flow" data-label="Exchange Flow" data-date="2026-11-27" data-value="BEAR" title="2026-11-27 | Exchange Flow: BEAR"></div><div class="heatmap-cell" style="background:#e74c3c" data-day="18" data-row="exchange-flow" data-label="Exchange Flow" data-date="2026-11-28" data-value="BEAR" title="2026-11-28 | Exchange Flow: BEAR"></div><div class="heatmap-cell" style="background:#e74c3c" data-day="19" data-row="exchange-flow" data-label="Exchange Flow" data-date="2026-11-29" data-value="BEAR" title="2026-11-29 | Exchange Flow: BEAR"></div><div class="heatmap-cell" style="background:#e74c3c" data-day="20" data-row="exchange-flow" data-label="Exchange Flow" data-date="2026-11-30" data-value="BEAR" title="2026-11-30 | Exchange Flow: BEAR"></div><div class="heatmap-cell" style="background:#4a6280" data-day="21" data-row="exchange-flow" data-label="Exchange Flow" data-date="2026-12-01" data-value="NEUT" title="2026-12-01 | Exchange Flow: NEUT"></div><div class="heatmap-cell" style="background:#e74c3c" data-day="22" data-row="exchange-flow" data-label="Exchange Flow" data-date="2026-12-02" data-value="BEAR" title="2026-12-02 | Exchange Flow: BEAR"></div><div class="heatmap-cell" style="background:#4a6280" data-day="23" data-row="exchange-flow" data-label="Exchange Flow" data-date="2026-12-03" data-value="NEUT" title="2026-12-03 | Exchange Flow: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="24" data-row="exchange-flow" data-label="Exchange Flow" data-date="2026-12-04" data-value="NEUT" title="2026-12-04 | Exchange Flow: NEUT"></div></div><div class="heatmap-label" data-row-label="lth-sth">LTH/STH</div><div class="heatmap-cells" data-row-cells="lth-sth"><div class="heatmap-cell" style="background:#4a6280" data-day="0" data-row="lth-sth" data-label="LTH/STH" data-date="2026-11-10" data-value="NEUT" title="2026-11-10 | LTH/STH: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="1" data-row="lth-sth" data-label="LTH/STH" data-date="2026-11-11" data-value="NEUT" title="2026-11-11 | LTH/STH: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="2" data-row="lth-sth" data-label="LTH/STH" data-date="2026-11-12" data-value="NEUT" title="2026-11-12 | LTH/STH: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="3" data-row="lth-sth" data-label="LTH/STH" data-date="2026-11-13" data-value="NEUT" title="2026-11-13 | LTH/STH: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="4" data-row="lth-sth" data-label="LTH/STH" data-date="2026-11-14" data-value="NEUT" title="2026-11-14 | LTH/STH: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="5" data-row="lth-sth" data-label="LTH/STH" data-date="2026-11-15" data-value="NEUT" title="2026-11-15 | LTH/STH: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="6" data-row="lth-sth" data-label="LTH/STH" data-date="2026-11-16" data-value="NEUT" title="2026-11-16 | LTH/STH: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="7" data-row="lth-sth" data-label="LTH/STH" data-date="2026-11-17" data-value="NEUT" title="2026-11-17 | LTH/STH: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="8" data-row="lth-sth" data-label="LTH/STH" data-date="2026-11-18" data-value="NEUT" title="2026-11-18 | LTH/STH: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="9" data-row="lth-sth" data-label="LTH/STH" data-date="2026-11-19" data-value="NEUT" title="2026-11-19 | LTH/STH: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="10" data-row="lth-sth" data-label="LTH/STH" data-date="2026-11-20" data-value="NEUT" title="2026-11-20 | LTH/STH: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="11" data-row="lth-sth" data-label="LTH/STH" data-date="2026-11-21" data-value="NEUT" title="2026-11-21 | LTH/STH: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="12" data-row="lth-sth" data-label="LTH/STH" data-date="2026-11-22" data-value="NEUT" title="2026-11-22 | LTH/STH: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="13" data-row="lth-sth" data-label="LTH/STH" data-date="2026-11-23" data-value="NEUT" title="2026-11-23 | LTH/STH: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="14" data-row="lth-sth" data-label="LTH/STH" data-date="2026-11-24" data-value="NEUT" title="2026-11-24 | LTH/STH: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="15" data-row="lth-sth" data-label="LTH/STH" data-date="2026-11-25" data-value="NEUT" title="2026-11-25 | LTH/STH: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="16" data-row="lth-sth" data-label="LTH/STH" data-date="2026-11-26" data-value="NEUT" title="2026-11-26 | LTH/STH: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="17" data-row="lth-sth" data-label="LTH/STH" data-date="2026-11-27" data-value="NEUT" title="2026-11-27 | LTH/STH: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="18" data-row="lth-sth" data-label="LTH/STH" data-date="2026-11-28" data-value="NEUT" title="2026-11-28 | LTH/STH: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="19" data-row="lth-sth" data-label="LTH/STH" data-date="2026-11-29" data-value="NEUT" title="2026-11-29 | LTH/STH: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="20" data-row="lth-sth" data-label="LTH/STH" data-date="2026-11-30" data-value="NEUT" title="2026-11-30 | LTH/STH: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="21" data-row="lth-sth" data-label="LTH/STH" data-date="2026-12-01" data-value="NEUT" title="2026-12-01 | LTH/STH: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="22" data-row="lth-sth" data-label="LTH/STH" data-date="2026-12-02" data-value="NEUT" title="2026-12-02 | LTH/STH: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="23" data-row="lth-sth" data-label="LTH/STH" data-date="2026-12-03" data-value="NEUT" title="2026-12-03 | LTH/STH: NEUT"></div><div class="heatmap-cell" style="background:#4a6280" data-day="24" data-row="lth-sth" data-label="LTH/STH" data-date="2026-12-04" data-value="NEUT" title="2026-12-04 | LTH/STH: NEUT"></div></div><div class="heatmap-label" data-row-label="miner">Miner</div><div class="heatmap-cells" data-row-cells="miner"><div class="heatmap-cell" style="background:#2ecc71" data-day="0" data-row="miner" data-label="Miner" data-date="2026-11-10" data-value="BULL" title="2026-11-10 | Miner: BULL"></div><div class="heatmap-cell" style="background:#2ecc71" data-day="1" data-row="miner" data-label="Miner" data-date="2026-11-11" data-value="BULL" title="2026-11-11 | Miner: BULL"></div><div class="heatmap-cell" style="background:#2ecc71" data-day="2" data-row="miner" data-label="Miner" data-date="2026-11-12" data-value="BULL" title="2026-11-12 | Miner: BULL"></div><div class="heatmap-cell" style="background:#2ecc71" data-day="3" data-row="miner" data-label="Miner" data-date="2026-11-13" data-value="BULL" title="2026-11-13 | Miner: BULL"></div><div class="heatmap-cell" style="background:#2ecc71" data-day="4" data-row="miner" data-label="Miner" data-date="2026-11-14" data-value="BULL" title="2026-11-14 | Miner: BULL"></div><div class="heatmap-cell" style="background:#2ecc71" data-day="5" data-row="miner" data-label="Miner" data-date="2026-11-15" data-value="BULL" title="2026-11-15 | Miner: BULL"></div><div class="heatmap-cell" style="background:#2ecc71" data-day="6" data-row="miner" data-label="Miner" data-date="2026-11-16" data-value="BULL" title="2026-11-16 | Miner: BULL"></div><div class="heatmap-cell" style="background:#2ecc71" data-day="7" data-row="miner" data-label="Miner" data-date="2026-11-17" data-value="BULL" title="2026-11-17 | Miner: BULL"></div><div class="heatmap-cell" style="background:#2ecc71" data-day="8" data-row="miner" data-label="Miner" data-date="2026-11-18" data-value="BULL" title="2026-11-18 | Miner: BULL"></div><div class="heatmap-cell" style="background:#2ecc71" data-day="9" data-row="miner" data-label="Miner" data-date="2026-11-19" data-value="BULL" title="2026-11-19 | Miner: BULL"></div><div class="heatmap-cell" style="background:#2ecc71" data-day="10" data-row="miner" data-label="Miner" data-date="2026-11-20" data-value="BULL" title="2026-11-20 | Miner: BULL"></div><div class="heatmap-cell" style="background:#2ecc71" data-day="11" data-row="miner" data-label="Miner" data-date="2026-11-21" data-value="BULL" title="2026-11-21 | Miner: BULL"></div><div class="heatmap-cell" style="background:#2ecc71" data-day="12" data-row="miner" data-label="Miner" data-date="2026-11-22" data-value="BULL" title="2026-11-22 | Miner: BULL"></div><div class="heatmap-cell" style="background:#2ecc71" data-day="13" data-row="miner" data-label="Miner" data-date="2026-11-23" data-value="BULL" title="2026-11-23 | Miner: BULL"></div><div class="heatmap-cell" style="background:#2ecc71" data-day="14" data-row="miner" data-label="Miner" data-date="2026-11-24" data-value="BULL" title="2026-11-24 | Miner: BULL"></div><div class="heatmap-cell" style="background:#2ecc71" data-day="15" data-row="miner" data-label="Miner" data-date="2026-11-25" data-value="BULL" title="2026-11-25 | Miner: BULL"></div><div class="heatmap-cell" style="background:#2ecc71" data-day="16" data-row="miner" data-label="Miner" data-date="2026-11-26" data-value="BULL" title="2026-11-26 | Miner: BULL"></div><div class="heatmap-cell" style="background:#2ecc71" data-day="17" data-row="miner" data-label="Miner" data-date="2026-11-27" data-value="BULL" title="2026-11-27 | Miner: BULL"></div><div class="heatmap-cell" style="background:#2ecc71" data-day="18" data-row="miner" data-label="Miner" data-date="2026-11-28" data-value="BULL" title="2026-11-28 | Miner: BULL"></div><div class="heatmap-cell" style="background:#2ecc71" data-day="19" data-row="miner" data-label="Miner" data-date="2026-11-29" data-value="BULL" title="2026-11-29 | Miner: BULL"></div><div class="heatmap-cell" style="background:#2ecc71" data-day="20" data-row="miner" data-label="Miner" data-date="2026-11-30" data-value="BULL" title="2026-11-30 | Miner: BULL"></div><div class="heatmap-cell" style="background:#2ecc71" data-day="21" data-row="miner" data-label="Miner" data-date="2026-12-01" data-value="BULL" title="2026-12-01 | Miner: BULL"></div><div class="heatmap-cell" style="background:#2ecc71" data-day="22" data-row="miner" data-label="Miner" data-date="2026-12-02" data-value="BULL" title="2026-12-02 | Miner: BULL"></div><div class="heatmap-cell" style="background:#2ecc71" data-day="23" data-row="miner" data-label="Miner" data-date="2026-12-03" data-value="BULL" title="2026-12-03 | Miner: BULL"></div><div class="heatmap-cell" style="background:#2ecc71" data-day="24" data-row="miner" data-label="Miner" data-date="2026-12-04" data-value="BULL" title="2026-12-04 | Miner: BULL"></div></div>
+    </div>
+    <div class="drilldown" id="heatmapDrilldown">// Click a cell to drill down.</div>
+    
+    
+    
+    
+    
+    
+    
+    
+  </div>
+  </div>
+
+  <!-- ═══════════════ S3: INDICATOR SNAPSHOT ═══════════════ -->
+  <div class="section-hdr">
+    <div class="section-hdr-num">03</div>
+    <div class="section-hdr-title">Indicator Snapshot · Latest Values</div>
+    <div class="section-hdr-line"></div>
+  </div>
+
+  <div class="panel" style="margin-bottom:16px;">
+    <div class="panel-head">
+      <div class="panel-title">On-Chain Signal Breakdown</div>
+      <div class="panel-badge">2026-12-04</div>
+    </div>
+    <table class="sig-table">
+      <thead>
+        <tr>
+          <th>Indicator</th>
+          <th>Value</th>
+          <th>30D Trend</th>
+          <th>Signal</th>
+          <th>Score</th>
+          <th>Rule Fired</th>
+        </tr>
+      </thead>
+      <tbody><tr>
+              <td>SOPR (7D MA)</td>
+              <td>0.966</td>
+              <td class="spark-cell"><svg class="spark" viewBox="0 0 130 34"><polyline points="4.0,4.0 8.2,5.2 12.4,7.1 16.6,8.2 20.8,9.3 25.0,10.0 29.2,11.2 33.4,11.7 37.7,12.5 41.9,13.4 46.1,14.8 50.3,16.4 54.5,17.3 58.7,18.9 62.9,20.1 67.1,21.4 71.3,21.1 75.5,21.2 79.7,21.8 83.9,24.0 88.1,24.7 92.3,25.7 96.6,26.1 100.8,28.1 105.0,29.6 109.2,30.0 113.4,29.4 117.6,29.3 121.8,30.0 126.0,29.8" /></svg></td>
+              <td class="td-bear">Capitulation / realized losses</td>
+              <td><span class="score-chip chip-bear">-1</span></td>
+              <td style="color:var(--text3); font-size:11px;">sopr_ma &lt; 0.98</td>
+            </tr>
+<tr>
+              <td>RHODL Ratio (7D MA)</td>
+              <td>599</td>
+              <td class="spark-cell"><svg class="spark" viewBox="0 0 130 34"><polyline points="4.0,4.0 8.2,5.0 12.4,6.1 16.6,6.5 20.8,7.2 25.0,7.9 29.2,8.7 33.4,10.0 37.7,10.7 41.9,11.1 46.1,12.5 50.3,13.3 54.5,13.8 58.7,14.4 62.9,14.9 67.1,17.2 71.3,18.7 75.5,18.7 79.7,20.5 83.9,21.0 88.1,22.0 92.3,23.4 96.6,23.8 100.8,24.3 105.0,25.1 109.2,25.4 113.4,26.8 117.6,27.8 121.8,29.3 126.0,30.0" /></svg></td>
+              <td class="td-bull">Long-horizon accumulation zone</td>
+              <td><span class="score-chip chip-bull">+1</span></td>
+              <td style="color:var(--text3); font-size:11px;">rhodl_ma &lt; 800</td>
+            </tr>
+<tr>
+              <td>Exchange Flow (7D Sum)</td>
+              <td>+5,018</td>
+              <td class="spark-cell"><svg class="spark" viewBox="0 0 130 34"><polyline points="4.0,30.0 8.2,23.6 12.4,21.4 16.6,26.0 20.8,24.5 25.0,21.8 29.2,20.6 33.4,18.0 37.7,14.8 41.9,10.8 46.1,12.0 50.3,14.9 54.5,12.2 58.7,13.4 62.9,8.4 67.1,10.7 71.3,10.5 75.5,7.7 79.7,4.9 83.9,4.0 88.1,4.0 92.3,8.7 96.6,8.4 100.8,10.3 105.0,13.7 109.2,12.8 113.4,17.2 117.6,14.0 121.8,17.1 126.0,17.8" /></svg></td>
+              <td class="td-neut">Balanced exchange pressure</td>
+              <td><span class="score-chip chip-neut">+0</span></td>
+              <td style="color:var(--text3); font-size:11px;">-8,000 &lt;= 7D net flow &lt;= +8,000</td>
+            </tr>
+<tr>
+              <td>LTH/STH Rotation</td>
+              <td>-0.43%</td>
+              <td class="spark-cell"><svg class="spark" viewBox="0 0 130 34"><polyline points="4.0,5.6 8.2,5.5 12.4,4.0 16.6,8.4 20.8,10.8 25.0,10.9 29.2,13.5 33.4,15.3 37.7,17.0 41.9,18.5 46.1,15.3 50.3,16.5 54.5,17.8 58.7,15.4 62.9,13.4 67.1,14.4 71.3,16.6 75.5,17.7 79.7,17.0 83.9,15.6 88.1,16.6 92.3,18.1 96.6,18.7 100.8,18.0 105.0,19.8 109.2,23.3 113.4,27.2 117.6,27.2 121.8,29.7 126.0,30.0" /></svg></td>
+              <td class="td-neut">Holder rotation is neutral</td>
+              <td><span class="score-chip chip-neut">+0</span></td>
+              <td style="color:var(--text3); font-size:11px;">-0.6% &lt;= lth_ma - sth_ma &lt;= +0.6%</td>
+            </tr>
+<tr>
+              <td>Miner Behaviour (Puell 7D)</td>
+              <td>0.594</td>
+              <td class="spark-cell"><svg class="spark" viewBox="0 0 130 34"><polyline points="4.0,4.0 8.2,6.4 12.4,8.0 16.6,6.3 20.8,12.2 25.0,11.0 29.2,14.0 33.4,13.7 37.7,15.4 41.9,16.8 46.1,22.7 50.3,19.7 54.5,24.1 58.7,23.7 62.9,26.2 67.1,27.2 71.3,30.0 75.5,29.2 79.7,29.2 83.9,28.3 88.1,29.9 92.3,30.0 96.6,29.3 100.8,28.9 105.0,29.7 109.2,30.0 113.4,26.0 117.6,19.2 121.8,16.1 126.0,11.1" /></svg></td>
+              <td class="td-bull">Miner revenue stress / undervaluation</td>
+              <td><span class="score-chip chip-bull">+1</span></td>
+              <td style="color:var(--text3); font-size:11px;">puell_ma &lt; 0.6</td>
+            </tr></tbody>
+    </table>
+  </div>
+
+  <!-- ═══════════════ S4: MACRO DRIVERS ═══════════════ -->
+  <div class="section-hdr">
+    <div class="section-hdr-num">04</div>
+    <div class="section-hdr-title">Macro &amp; Capital Drivers</div>
+    <div class="section-hdr-line"></div>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:16px;">
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">Macro Drivers</div>
+        <div class="panel-badge bear" style="color:var(--bear); border-color:rgba(231,76,60,0.3);">−1 VOTE</div>
+      </div>
+      <table class="data-table">
+        <thead><tr><th>Indicator</th><th>Reading</th><th>Signal</th></tr></thead>
+        <tbody>
+          <tr><td>US10Y Yields</td><td class="td-bear">Tightening</td><td class="td-bear">−1</td></tr>
+          <tr><td>Macro Liquidity</td><td>Constrained</td><td class="td-neut">0</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">Capital Flow</div>
+        <div class="panel-badge" style="color:var(--bull); border-color:rgba(46,204,113,0.3);">+1 VOTE</div>
+      </div>
+      <table class="data-table">
+        <thead><tr><th>Indicator</th><th>Reading</th><th>Signal</th></tr></thead>
+        <tbody>
+          <tr><td>BTC ETF Flow Proxy</td><td class="td-bull">ETF Bid Supportive</td><td class="td-bull">+1</td></tr>
+          <tr><td>BTC Dominance</td><td>54% (stable)</td><td class="td-neut">0</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ═══════════════ S5: BACKTEST + HISTORY ═══════════════ -->
+  <div class="section-hdr">
+    <div class="section-hdr-num">05</div>
+    <div class="section-hdr-title">Backtest &amp; Historical Database</div>
+    <div class="section-hdr-line"></div>
+  </div>
+
+  <div class="panel" style="margin-bottom:16px;">
+    <div class="panel-head">
+      <div class="panel-title">Backtest Summary · 2026-04-17 → 2026-05-11</div>
+    </div>
+    <div class="bt-kpis">
+      <div class="bt-kpi"><div class="bt-kpi-label">Rows</div><div class="bt-kpi-value">25</div></div>
+      <div class="bt-kpi"><div class="bt-kpi-label">Transitions</div><div class="bt-kpi-value">9</div></div>
+      <div class="bt-kpi"><div class="bt-kpi-label">Avg Score</div><div class="bt-kpi-value td-amber" style="color:var(--amber)">+1.28</div></div>
+      <div class="bt-kpi"><div class="bt-kpi-label">Dominant State</div><div class="bt-kpi-value" style="font-size:13px;">MILD BULLISH</div></div>
+    </div>
+    <div class="grid-2">
+      <div>
+        <div class="panel-title" style="margin-bottom:10px;">STATE DISTRIBUTION</div>
+        <table class="data-table">
+          <thead><tr><th>Market State</th><th>Count</th><th>% of Period</th></tr></thead>
+          <tbody>
+            <tr><td class="td-bull">MILD BULLISH</td><td>19</td><td>76%</td></tr>
+            <tr><td class="td-neut">NEUTRAL / SIDEWAYS</td><td>3</td><td>12%</td></tr>
+            <tr><td class="td-bull">BULLISH TREND</td><td>3</td><td>12%</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <div class="panel-title" style="margin-bottom:10px;">FORWARD RETURNS BY STATE</div>
+        <table class="data-table">
+          <thead><tr><th>State</th><th>Samples</th><th>Mean 7D Ret</th><th>Median</th></tr></thead>
+          <tbody>
+            <tr><td class="td-bull">BULLISH TREND</td><td>3</td><td>+0.30%</td><td>−2.51%</td></tr>
+            <tr><td class="td-bull">MILD BULLISH</td><td>14</td><td class="td-bull">+2.82%</td><td class="td-bull">+2.52%</td></tr>
+            <tr><td class="td-neut">NEUTRAL</td><td>1</td><td>+0.43%</td><td>+0.43%</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Historical analogs -->
+  <div class="panel" style="margin-bottom:16px;">
+    <div class="panel-head">
+      <div class="panel-title">Historical Regime Analogs</div>
+      <div class="panel-badge">EUCLIDEAN DISTANCE</div>
+    </div>
+    <table class="data-table">
+      <thead><tr><th>Period</th><th>Regime</th><th>Similarity</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>2019 Bear Recovery</td>
+          <td class="td-bull">Early Risk-On</td>
+          <td>
+            <div style="font-family:var(--mono); font-size:12px; color:var(--amber); margin-bottom:4px;">81.2%</div>
+            <div class="analog-bar-wrap"><div class="analog-bar" style="width:81.2%"></div></div>
+          </td>
+          <td>Post-capitulation recovery improving on-chain structure before broad liquidity confirmation.</td>
+        </tr>
+        <tr>
+          <td>2024 ETF Regime</td>
+          <td class="td-bull">BTC-Led Risk-On</td>
+          <td>
+            <div style="font-family:var(--mono); font-size:12px; color:var(--amber); margin-bottom:4px;">71.9%</div>
+            <div class="analog-bar-wrap"><div class="analog-bar" style="width:71.9%"></div></div>
+          </td>
+          <td>ETF-led demand and BTC dominance mattered more than broad alt rotation.</td>
+        </tr>
+        <tr>
+          <td>2020 QE Expansion</td>
+          <td class="td-bull">Risk-On</td>
+          <td>
+            <div style="font-family:var(--mono); font-size:12px; color:var(--amber); margin-bottom:4px;">63.1%</div>
+            <div class="analog-bar-wrap"><div class="analog-bar" style="width:63.1%"></div></div>
+          </td>
+          <td>Macro liquidity impulse dominated; risk assets benefited from easing financial conditions.</td>
+        </tr>
+        <tr>
+          <td>2021 Alt Season</td>
+          <td class="td-bull">Alt Risk-On</td>
+          <td>
+            <div style="font-family:var(--mono); font-size:12px; color:var(--amber); margin-bottom:4px;">46.9%</div>
+            <div class="analog-bar-wrap"><div class="analog-bar" style="width:46.9%"></div></div>
+          </td>
+          <td>Broad capital rotation and strong narratives outperformed BTC-led exposure.</td>
+        </tr>
+        <tr>
+          <td>2022 Liquidity Collapse</td>
+          <td class="td-bear">Risk-Off</td>
+          <td>
+            <div style="font-family:var(--mono); font-size:12px; color:var(--bear); margin-bottom:4px;">16.1%</div>
+            <div class="analog-bar-wrap"><div class="analog-bar" style="width:16.1%; background:var(--bear);"></div></div>
+          </td>
+          <td>Tightening liquidity, negative capital flow, weak narratives, deteriorating on-chain structure.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ═══════════════ ACCORDIONS ═══════════════ -->
+  <div class="section-hdr">
+    <div class="section-hdr-num">06</div>
+    <div class="section-hdr-title">Appendix</div>
+    <div class="section-hdr-line"></div>
+  </div>
+
+  <details>
+    <summary>Recent Classifications · Last 14 Days</summary>
+    <div class="details-body">
+      <table class="data-table">
+        <thead><tr><th>Date</th><th>Score</th><th>Market State</th><th>Conviction</th></tr></thead>
+        <tbody><tr><td>2026-11-21</td><td class="td-neut">+0</td><td class="td-neut">NEUTRAL / SIDEWAYS</td><td>LOW</td></tr>
+<tr><td>2026-11-22</td><td class="td-neut">+0</td><td class="td-neut">NEUTRAL / SIDEWAYS</td><td>LOW</td></tr>
+<tr><td>2026-11-23</td><td class="td-neut">+0</td><td class="td-neut">NEUTRAL / SIDEWAYS</td><td>LOW</td></tr>
+<tr><td>2026-11-24</td><td class="td-neut">+0</td><td class="td-neut">NEUTRAL / SIDEWAYS</td><td>LOW</td></tr>
+<tr><td>2026-11-25</td><td class="td-neut">+0</td><td class="td-neut">NEUTRAL / SIDEWAYS</td><td>LOW</td></tr>
+<tr><td>2026-11-26</td><td class="td-bear">-1</td><td class="td-bear">CAUTION / MILD BEARISH</td><td>LOW</td></tr>
+<tr><td>2026-11-27</td><td class="td-bear">-1</td><td class="td-bear">CAUTION / MILD BEARISH</td><td>LOW</td></tr>
+<tr><td>2026-11-28</td><td class="td-bear">-1</td><td class="td-bear">CAUTION / MILD BEARISH</td><td>LOW</td></tr>
+<tr><td>2026-11-29</td><td class="td-bear">-1</td><td class="td-bear">CAUTION / MILD BEARISH</td><td>LOW</td></tr>
+<tr><td>2026-11-30</td><td class="td-bear">-1</td><td class="td-bear">CAUTION / MILD BEARISH</td><td>LOW</td></tr>
+<tr><td>2026-12-01</td><td class="td-bull">+1</td><td class="td-bull">MILD BULLISH</td><td>LOW</td></tr>
+<tr><td>2026-12-02</td><td class="td-neut">+0</td><td class="td-neut">NEUTRAL / SIDEWAYS</td><td>LOW</td></tr>
+<tr><td>2026-12-03</td><td class="td-bull">+1</td><td class="td-bull">MILD BULLISH</td><td>LOW</td></tr>
+<tr><td>2026-12-04</td><td class="td-bull">+1</td><td class="td-bull">MILD BULLISH</td><td>LOW</td></tr></tbody>
+      </table>
+    </div>
+  </details>
+
+  <details>
+    <summary>Data Quality &amp; Source Status</summary>
+    <div class="details-body">
+      <ul class="source-list"><li><strong>yfinance_status</strong><span>unavailable or not installed</span></li>
+<li><strong>yfinance_symbol</strong><span>BTC-USD</span></li>
+<li><strong>classifier_source_note</strong><span style="color:var(--bull)">Base rule scores come from the Dune classifier schema. Supplemental rules can add votes from yfinance momentum, Ethersc...</span></li>
+<li><strong>onchain_latest_date</strong><span>2026-12-04</span></li>
+<li><strong>onchain_row_age_days</strong><span>0</span></li>
+<li><strong>onchain_freshness_status</strong><span style="color:var(--bull)">fresh</span></li>
+<li><strong>market_regime</strong><span>Early Risk-On</span></li>
+<li><strong>market_regime_aggregate_score</strong><span>0.2</span></li></ul>
+      <div style="margin-top:14px; padding:10px; background:var(--bg3); border-left:2px solid var(--caution); font-family:var(--mono); font-size:11px; color:var(--text2);">
+        <strong style="color:var(--caution);">// DATA NOTES</strong><br>
+        SOPR and RHODL are live Dune-derived proxies, not exact Glassnode-style cost-basis metrics. Exchange Flow uses live EVM CEX flow converted to BTC-equivalent units. LTH/STH uses live Bitcoin spent-age rotation from Dune. Solscan is not voting (API 401).
+      </div>
+    </div>
+  </details>
+
+  <details>
+    <summary>Methodology &amp; Rule Logic</summary>
+    <div class="details-body">
+      <table class="data-table">
+        <thead><tr><th>Area</th><th>Method</th></tr></thead>
+        <tbody>
+          <tr><td>Layer scoring</td><td>Each live indicator votes −1, 0, or +1. Layer score is normalized by available max score so missing sources reduce coverage but do not fabricate a signal.</td></tr>
+          <tr><td>Historical similarity</td><td>Current macro, capital-flow, on-chain, and narrative layer vector compared with historical regime templates using Euclidean distance.</td></tr>
+          <tr><td>Regime probabilities</td><td>Heuristic scenario scores derived from layer ratios, BTC dominance behavior, narrative strength, and on-chain confirmation.</td></tr>
+          <tr><td>Confidence scoring</td><td>Blends indicator alignment, historical similarity, volatility regime, and data coverage.</td></tr>
+          <tr><td>Proxy assumptions</td><td>Public-data proxies used when institutional-grade datasets are unavailable: Dune-derived SOPR/RHODL, ETF signed dollar volume, exchange reserve pressure.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </details>
+
+  <!-- ═══════════════ DISCLAIMER ═══════════════ -->
+  <div class="disclaimer">
+    <div class="disclaimer-title">// Disclaimer &amp; Limitations</div>
+    <ul>
+      <li>This system is designed for probabilistic market-state analysis, not deterministic price prediction.</li>
+      <li>Several metrics are proxy-based because exact vendor-grade cost-basis, ETF flow, and exchange-reserve datasets are not always public.</li>
+      <li>Live status depends on API availability, saved Dune query schema, and rate limits from third-party providers.</li>
+      <li>Historical regime matching is a reference framework, not a claim that future returns will repeat past regimes.</li>
+      <li>This run is using live Dune rows for the on-chain layer; supplemental sources vote only when their API responses are usable.</li>
+    </ul>
+  </div>
+
+  <!-- ═══════════════ FOOTER ═══════════════ -->
+  <div class="footer">
+    <div class="footer-left">// On-Chain Market Intelligence Pipeline · Dune Analytics + yfinance + Etherscan + Cardanoscan</div>
+    <div class="footer-right">Generated 2026-12-04 14:35 UTC · dune_exec: n/a</div>
+  </div>
+
+</div>
+
+<script>
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+  // ── HEATMAP ──
+  function updateHeatmap() {
+    const tf = Number(document.getElementById('heatmapTimeframe').value || 25);
+    const sig = document.getElementById('heatmapSignal').value || 'all';
+    const days = Array.from(document.querySelectorAll('[data-day]')).map(n => Number(n.dataset.day));
+    const maxDay = Math.max(...days, 0);
+    const minDay = Math.max(0, maxDay - tf + 1);
+
+    document.querySelectorAll('.heatmap-date, .heatmap-cell').forEach(n => {
+      n.classList.toggle('is-hidden', Number(n.dataset.day) < minDay);
+    });
+    document.querySelectorAll('[data-row-label], [data-row-cells]').forEach(n => {
+      const row = n.dataset.rowLabel || n.dataset.rowCells;
+      n.classList.toggle('is-hidden', sig !== 'all' && row !== sig);
+    });
+  }
+
+  document.getElementById('heatmapTimeframe')?.addEventListener('change', updateHeatmap);
+  document.getElementById('heatmapSignal')?.addEventListener('change', updateHeatmap);
+  document.getElementById('resetHeatmap')?.addEventListener('click', () => {
+    document.getElementById('heatmapTimeframe').value = '25';
+    document.getElementById('heatmapSignal').value = 'all';
+    updateHeatmap();
+  });
+
+  document.querySelectorAll('.heatmap-cell').forEach(cell => {
+    cell.addEventListener('click', () => {
+      document.querySelectorAll('.heatmap-cell.is-selected').forEach(n => n.classList.remove('is-selected'));
+      cell.classList.add('is-selected');
+      const panel = document.getElementById('heatmapDrilldown');
+      if (panel) {
+        panel.innerHTML = `<strong>${cell.dataset.date} · ${cell.dataset.label}</strong> — Signal read: ${cell.dataset.value}`;
+      }
+    });
+  });
+
+  updateHeatmap();
+
+  // ── SCENARIO ENGINE ──
+  const sliders = {
+    btc: document.getElementById('btcDominanceSlider'),
+    stable: document.getElementById('stableGrowthSlider'),
+    macro: document.getElementById('macroImpulseSlider'),
+    narrative: document.getElementById('narrativeImpulseSlider'),
+  };
+
+  function updateScenario() {
+    const btc = Number(sliders.btc.value);
+    const stable = Number(sliders.stable.value);
+    const macro = Number(sliders.macro.value);
+    const narrative = Number(sliders.narrative.value);
+
+    document.getElementById('btcDominanceValue').textContent = `${btc}%`;
+    document.getElementById('stableGrowthValue').textContent = `${stable >= 0 ? '+' : ''}${stable}%`;
+    document.getElementById('macroImpulseValue').textContent = `${macro >= 0 ? '+' : ''}${macro}`;
+    document.getElementById('narrativeImpulseValue').textContent = `${narrative >= 0 ? '+' : ''}${narrative}`;
+
+    const adj = {
+      'BTC-Led Risk-On': (btc >= 55 ? 8 : -4) + macro * 3,
+      'Transition': -Math.abs(macro + narrative) * 4,
+      'Liquidity Expansion': stable * 2.0 + macro * 7,
+      'Early Rotation': (btc < 54 ? 8 : -3) + stable * 1.2,
+      'Narrative Expansion': (btc < 54 ? 12 : -6) + stable * 1.8 + narrative * 9,
+      'Exhaustion': (btc > 58 ? 7 : 0) - stable * 1.2 - narrative * 7,
+      'Compression': -stable * 1.8 - macro * 8 - narrative * 3,
+    };
+
+    let leader = ['—', 0];
+    document.querySelectorAll('[data-prob-bar]').forEach(bar => {
+      const name = bar.dataset.probBar;
+      const base = Number(bar.dataset.base || 0);
+      const val = Math.round(clamp(base + (adj[name] || 0), 0, 95));
+      bar.style.width = `${val}%`;
+      const label = document.querySelector(`[data-prob-value="${CSS.escape(name)}"]`);
+      if (label) label.textContent = `${val}%`;
+      if (val > leader[1]) leader = [name, val];
+    });
+
+    const note = document.getElementById('scenarioRead');
+    if (note) note.textContent = `// Scenario engine: ${leader[0]} is the leading regime at ${leader[1]}%.`;
+  }
+
+  if (sliders.btc && sliders.stable && sliders.macro && sliders.narrative) {
+    Object.values(sliders).forEach(s => s.addEventListener('input', updateScenario));
+    updateScenario();
+  }
+</script>
+</body>
+</html>
