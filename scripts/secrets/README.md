@@ -4,11 +4,13 @@ All API keys and tokens live in Bitwarden Secrets Manager, not in `.env` files o
 
 ## Projects
 
-| Project            | Used by                                                   |
-|--------------------|-----------------------------------------------------------|
-| `valuation-engine` | repo root, `Centralbank-Compass/`, `KOSPI/`, `NEER/`      |
-| `automation`       | `Automation/` (Telegram bot, Gmail, CFO)                  |
-| `onchain`          | `On-chain-analysis/`                                      |
+| Project            | Project ID                             | Used by                                              |
+|--------------------|----------------------------------------|------------------------------------------------------|
+| `valuation-engine` | `e662a175-aad6-461e-94fe-b521010a2e7f` | repo root, `Centralbank-Compass/`, `KOSPI/`, `NEER/` |
+| `automation`       | `6da8e91c-f4ed-4d61-974e-b521010a455f` | `Automation/` (Telegram bot, Gmail, CFO)             |
+| `onchain`          | `1c23c5a0-fce9-4b0d-9e9d-b521010a56d8` | `On-chain-analysis/`                                 |
+
+Project IDs are not secret; they only work together with a machine-account token.
 
 Each machine (your laptop, the Oracle server) and each AI agent gets its own
 **machine account**, with access only to the projects it needs. Revoke one
@@ -24,7 +26,7 @@ account's token and nothing else breaks.
 5. In your own terminal:
 
    ```bash
-   export BWS_ACCESS_TOKEN=...            # paste, don't save in a file
+   export BWS_ACCESS_TOKEN='<paste the real token here>'
    python3 scripts/secrets/bws_import_env.py --dry-run
    python3 scripts/secrets/bws_import_env.py
    unset BWS_ACCESS_TOKEN
