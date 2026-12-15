@@ -100,7 +100,7 @@ def main() -> None:
         return
 
     if not shutil.which("bws"):
-        sys.exit("bws CLI not found. Install: brew install bitwarden/tap/bws")
+        sys.exit("bws CLI not found. Install: cargo install bws --locked")
     if not os.environ.get("BWS_ACCESS_TOKEN"):
         sys.exit("Set BWS_ACCESS_TOKEN to a machine-account access token first.")
 
