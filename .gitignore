@@ -10,6 +10,5 @@ frontend/artifacts/
 *.tsbuildinfo
 ml/filing_tagger/out/
 models/
-Automation/
-Crypto_Treasury_Company/
-On-chain-analysis/
+node_modules/
+.DS_Store

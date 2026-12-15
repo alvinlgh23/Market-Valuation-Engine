@@ -1,0 +1,10 @@
+{
+  "yfinance_status": "unavailable or not installed",
+  "yfinance_symbol": "BTC-USD",
+  "classifier_source_note": "Base rule scores come from the Dune classifier schema. Supplemental rules can add votes from yfinance momentum, Etherscan gas pressure, Cardanoscan block freshness, and Solscan block freshness when those sources are available.",
+  "onchain_latest_date": "2026-12-04",
+  "onchain_row_age_days": 0,
+  "onchain_freshness_status": "fresh",
+  "market_regime": "Early Risk-On",
+  "market_regime_aggregate_score": 0.2
+}

@@ -1,0 +1,16 @@
+{
+  "rows": 174,
+  "start_date": "2026-06-14",
+  "end_date": "2026-12-04",
+  "state_distribution": {
+    "MILD BULLISH": 59,
+    "NEUTRAL / SIDEWAYS": 51,
+    "CAUTION / MILD BEARISH": 30,
+    "BULLISH TREND": 23,
+    "DISTRIBUTION": 11
+  },
+  "state_transitions": 74,
+  "avg_score": 0.356,
+  "avg_score_ratio": 0.071,
+  "forward_return_7d_by_state": []
+}

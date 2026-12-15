@@ -1,0 +1,291 @@
+{
+  "market_regime": "Early Risk-On",
+  "market_ontology": "Early Rotation",
+  "aggregate_score": 0.2,
+  "contextual_rules": [
+    {
+      "rule": "Alt Risk-On Probability",
+      "triggered": false,
+      "result": "Not triggered",
+      "explanation": "Macro liquidity is positive, capital flow is positive, and BTC dominance is falling/broadening."
+    },
+    {
+      "rule": "BTC-Led Risk-On",
+      "triggered": false,
+      "result": "Not triggered",
+      "explanation": "ETF/capital flow is supportive while BTC dominance is not yet broadening into alt risk."
+    },
+    {
+      "rule": "On-Chain Leads Macro",
+      "triggered": false,
+      "result": "Not triggered",
+      "explanation": "On-chain has improved before macro liquidity has fully confirmed."
+    },
+    {
+      "rule": "Liquidity Trap",
+      "triggered": false,
+      "result": "Not triggered",
+      "explanation": "Macro backdrop is supportive but capital-flow confirmation is missing."
+    },
+    {
+      "rule": "Risk-Off Confirmation",
+      "triggered": false,
+      "result": "Not triggered",
+      "explanation": "Macro, capital flow, and on-chain structure are all negative."
+    },
+    {
+      "rule": "Narrative Weakness Drag",
+      "triggered": false,
+      "result": "Not triggered",
+      "explanation": "Sector/narrative rotation is weak and capital flow is not offsetting it."
+    },
+    {
+      "rule": "Macro Liquidity Missing Data",
+      "triggered": true,
+      "result": "Data Gap",
+      "explanation": "Macro Liquidity has no live signals available, so regime confidence is lower."
+    },
+    {
+      "rule": "Capital Flow Missing Data",
+      "triggered": true,
+      "result": "Data Gap",
+      "explanation": "Capital Flow has no live signals available, so regime confidence is lower."
+    },
+    {
+      "rule": "Narrative Strength Missing Data",
+      "triggered": true,
+      "result": "Data Gap",
+      "explanation": "Narrative Strength has no live signals available, so regime confidence is lower."
+    }
+  ],
+  "historical_match": {
+    "current_vector": {
+      "macro": 0.0,
+      "capital": 0.0,
+      "onchain": 0.2,
+      "narrative": 0.0
+    },
+    "best_match": {
+      "period": "2019 Bear Recovery",
+      "regime": "Early Risk-On",
+      "similarity": 0.856,
+      "notes": "Post-capitulation recovery with improving on-chain structure before broad liquidity confirmation.",
+      "scores": {
+        "macro": 0.1,
+        "capital": -0.1,
+        "onchain": 0.35,
+        "narrative": -0.2
+      },
+      "btc_forward_30d_median": 12.0,
+      "btc_forward_30d_max": 38.0,
+      "btc_forward_30d_min": -6.0
+    },
+    "matches": [
+      {
+        "period": "2019 Bear Recovery",
+        "regime": "Early Risk-On",
+        "similarity": 0.856,
+        "notes": "Post-capitulation recovery with improving on-chain structure before broad liquidity confirmation.",
+        "scores": {
+          "macro": 0.1,
+          "capital": -0.1,
+          "onchain": 0.35,
+          "narrative": -0.2
+        },
+        "btc_forward_30d_median": 12.0,
+        "btc_forward_30d_max": 38.0,
+        "btc_forward_30d_min": -6.0
+      },
+      {
+        "period": "2024 ETF Regime",
+        "regime": "BTC-Led Risk-On",
+        "similarity": 0.622,
+        "notes": "ETF-led demand and BTC dominance mattered more than broad alt rotation.",
+        "scores": {
+          "macro": 0.1,
+          "capital": 0.7,
+          "onchain": 0.3,
+          "narrative": 0.25
+        },
+        "btc_forward_30d_median": 9.0,
+        "btc_forward_30d_max": 28.0,
+        "btc_forward_30d_min": -10.0
+      },
+      {
+        "period": "2020 QE / Liquidity Expansion",
+        "regime": "Risk-On",
+        "similarity": 0.524,
+        "notes": "Macro liquidity impulse dominated; risk assets benefited from easing financial conditions.",
+        "scores": {
+          "macro": 0.8,
+          "capital": 0.45,
+          "onchain": 0.35,
+          "narrative": 0.2
+        },
+        "btc_forward_30d_median": 18.0,
+        "btc_forward_30d_max": 45.0,
+        "btc_forward_30d_min": -8.0
+      },
+      {
+        "period": "2021 Alt Season",
+        "regime": "Alt Risk-On",
+        "similarity": 0.387,
+        "notes": "Broad capital rotation and strong narratives outperformed BTC-led exposure.",
+        "scores": {
+          "macro": 0.45,
+          "capital": 0.7,
+          "onchain": 0.5,
+          "narrative": 0.85
+        },
+        "btc_forward_30d_median": 10.0,
+        "btc_forward_30d_max": 32.0,
+        "btc_forward_30d_min": -18.0
+      },
+      {
+        "period": "2022 Liquidity Collapse",
+        "regime": "Risk-Off",
+        "similarity": 0.26,
+        "notes": "Tightening liquidity, negative capital flow, weak narratives, and deteriorating on-chain structure.",
+        "scores": {
+          "macro": -0.8,
+          "capital": -0.65,
+          "onchain": -0.55,
+          "narrative": -0.75
+        },
+        "btc_forward_30d_median": -14.0,
+        "btc_forward_30d_max": 8.0,
+        "btc_forward_30d_min": -35.0
+      }
+    ]
+  },
+  "confidence": {
+    "label": "Medium",
+    "score_pct": 62.8,
+    "components": {
+      "indicator_alignment_pct": 66.7,
+      "historical_similarity_pct": 85.6,
+      "volatility_regime": "Unknown volatility regime",
+      "volatility_score_pct": 50.0,
+      "data_coverage_pct": 25.0
+    }
+  },
+  "transition_probabilities": {
+    "Liquidity Expansion": 35,
+    "BTC-Led Risk-On": 39,
+    "Early Rotation": 38,
+    "Narrative Expansion": 40,
+    "Exhaustion": 26,
+    "Transition": 53,
+    "Compression": 26
+  },
+  "historical_outcome": {
+    "period": "2019 Bear Recovery",
+    "regime": "Early Risk-On",
+    "similarity_pct": 85.6,
+    "btc_forward_30d_median": 12.0,
+    "btc_forward_30d_max": 38.0,
+    "btc_forward_30d_min": -6.0,
+    "notes": "Post-capitulation recovery with improving on-chain structure before broad liquidity confirmation."
+  },
+  "narrative_heatmap": [
+    {
+      "narrative": "AI",
+      "change_pct": null,
+      "strength": "Unavailable"
+    },
+    {
+      "narrative": "RWA",
+      "change_pct": null,
+      "strength": "Unavailable"
+    },
+    {
+      "narrative": "Meme",
+      "change_pct": null,
+      "strength": "Unavailable"
+    },
+    {
+      "narrative": "DeFi",
+      "change_pct": null,
+      "strength": "Unavailable"
+    }
+  ],
+  "layers": {
+    "macro": {
+      "layer": "Macro Liquidity",
+      "score": 0,
+      "max_score": 0,
+      "ratio": 0.0,
+      "status": "Unavailable",
+      "signals": [],
+      "metadata": {}
+    },
+    "capital": {
+      "layer": "Capital Flow",
+      "score": 0,
+      "max_score": 0,
+      "ratio": 0.0,
+      "status": "Unavailable",
+      "signals": [],
+      "metadata": {}
+    },
+    "onchain": {
+      "layer": "On-chain",
+      "score": 1,
+      "max_score": 5,
+      "ratio": 0.2,
+      "status": "Bullish",
+      "signals": [
+        {
+          "indicator": "SOPR (7D MA)",
+          "value": "0.966",
+          "score": -1,
+          "signal": "Capitulation / realized losses",
+          "detail": "sopr_ma < 0.98",
+          "source": "dune"
+        },
+        {
+          "indicator": "RHODL Ratio (7D MA)",
+          "value": "599",
+          "score": 1,
+          "signal": "Long-horizon accumulation zone",
+          "detail": "rhodl_ma < 800",
+          "source": "dune"
+        },
+        {
+          "indicator": "Exchange Flow (7D Sum)",
+          "value": "+5,018",
+          "score": 0,
+          "signal": "Balanced exchange pressure",
+          "detail": "-8,000 <= 7D net flow <= +8,000",
+          "source": "dune"
+        },
+        {
+          "indicator": "LTH/STH Rotation",
+          "value": "-0.43%",
+          "score": 0,
+          "signal": "Holder rotation is neutral",
+          "detail": "-0.6% <= lth_ma - sth_ma <= +0.6%",
+          "source": "dune"
+        },
+        {
+          "indicator": "Miner Behaviour (Puell 7D)",
+          "value": "0.594",
+          "score": 1,
+          "signal": "Miner revenue stress / undervaluation",
+          "detail": "puell_ma < 0.6",
+          "source": "dune"
+        }
+      ],
+      "metadata": {}
+    },
+    "narrative": {
+      "layer": "Narrative Strength",
+      "score": 0,
+      "max_score": 0,
+      "ratio": 0.0,
+      "status": "Unavailable",
+      "signals": [],
+      "metadata": {}
+    }
+  }
+}
