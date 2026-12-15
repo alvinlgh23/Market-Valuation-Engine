@@ -116,6 +116,7 @@ def main() -> None:
     for s in bws("secret", "list"):
         existing.setdefault(s.get("projectId") or "", set()).add(s["key"])
 
+    print("\nImporting (about 1-2 s per key)...", flush=True)
     created = skipped = 0
     for project, kv in plan.items():
         pid = ids[project]
@@ -125,6 +126,7 @@ def main() -> None:
                 continue
             bws("secret", "create", key, val, pid)
             created += 1
+            print(f"  + {project}/{key}", flush=True)
     print(f"\nDone: {created} created, {skipped} already there.")
     print("Project ids (put these in your run commands / deploy config):")
     for project in plan:
