@@ -20,7 +20,7 @@ account's token and nothing else breaks.
 2. Create the three projects above.
 3. Create a machine account, give it **write** access to all three, and make an
    access token. This one is only for the import.
-4. Install the CLI: `brew install bitwarden/tap/bws`
+4. Install the CLI: `cargo install bws --locked` (official, from github.com/bitwarden/sdk-sm; or download a release zip from that repo). It is not in Homebrew.
 5. In your own terminal:
 
    ```bash
